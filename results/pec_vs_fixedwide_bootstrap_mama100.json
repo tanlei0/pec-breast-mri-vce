@@ -1,0 +1,52 @@
+{
+  "analysis": "paired patient-level nonparametric bootstrap",
+  "cohort": "MAMA100",
+  "difference_definition": "PEC minus fixed-wide",
+  "interval": "two-sided 95% percentile interval",
+  "metrics": {
+    "dice": {
+      "bootstrap_probability_better": 0.9271,
+      "ci95_percentile_high": 0.09936068706113972,
+      "ci95_percentile_low": -0.014012748060431844,
+      "difference_shared_minus_separate": 0.04087045404744421
+    },
+    "hausdorff_95": {
+      "bootstrap_probability_better": 0.6582,
+      "ci95_percentile_high": 23.623810016595222,
+      "ci95_percentile_low": -37.30391512246891,
+      "difference_shared_minus_separate": -5.954211823573016
+    },
+    "lpips": {
+      "bootstrap_probability_better": 0.9998,
+      "ci95_percentile_high": -0.000991243911907077,
+      "ci95_percentile_low": -0.003991357795428484,
+      "difference_shared_minus_separate": -0.00248900068923831
+    },
+    "mse": {
+      "bootstrap_probability_better": 0.9973,
+      "ci95_percentile_high": -0.018697525437595362,
+      "ci95_percentile_low": -0.11077750969699883,
+      "difference_shared_minus_separate": -0.06228581291759079
+    },
+    "ssim_tumor": {
+      "bootstrap_probability_better": 0.9138,
+      "ci95_percentile_high": 0.026725167168705256,
+      "ci95_percentile_low": -0.004737889841537094,
+      "difference_shared_minus_separate": 0.011000965589009887
+    }
+  },
+  "n": 100,
+  "not_bootstrapped": {
+    "auroc_contrast": "cohort-level value; no per-case value in evaluator output",
+    "auroc_tumor_roi": "cohort-level value; no per-case value in evaluator output",
+    "frd": "cohort-level radiomic distance; no per-case value in evaluator output"
+  },
+  "resamples": 10000,
+  "seed": 20260803,
+  "sources": {
+    "fixed_wide": "matched-fixed-wide-final",
+    "fixed_wide_sha256": "b3a16e194e2521f773c59f058174e648bfddb5cc9e3f77f209fffe503f2651ed",
+    "pec": "shared-pec-final",
+    "pec_sha256": "f57297ee51f75424227600c4e0b9797aaa25009e0da828bcaed60a6f849ec8c3"
+  }
+}

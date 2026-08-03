@@ -1,0 +1,56 @@
+experiment:
+  name: pec_q99p99_ft_transformer
+  output_dir: outputs/pec_predictor
+  seed: 20260610
+data:
+  train_jsonl: data/processed/predictor/train.jsonl
+  val_jsonl: data/processed/predictor/yunnan_val20.jsonl
+  cache_dir: outputs/pec_predictor/cache
+  input_mha_column: input_mha
+  target_mha_column: target_mha
+  case_id_column: case_id
+  low_source: pre_min
+target:
+  names: [q99p5, q99p9, q99p95, q99p99]
+  main_name: q99p99
+  eps: 1.0e-06
+  transform: log_high_minus_pre_min
+tokenizer:
+  quantile_levels: [0, 0.1, 0.5, 1, 2, 5, 10, 25, 50, 75, 90, 95, 98, 99, 99.5, 99.9, 99.95, 99.99, 100]
+  tail_mean_levels: [90, 95, 98, 99, 99.5, 99.9, 99.95, 99.99]
+  topk_mean: [4, 8, 16, 32, 64]
+  fraction_above_thresholds: [0, 1, 2, 5, 10, 18]
+  summary_stats: [mean, std, iqr, tail_spread_99_90, tail_spread_99p9_99, positive_fraction]
+  shape_tokens: [height, width, log_area]
+model:
+  type: intensity_ft_transformer_v1
+  d_model: 128
+  n_blocks: 4
+  attention_n_heads: 8
+  attention_dropout: 0.1
+  ffn_d_hidden: 256
+  ffn_activation: reglu
+  ffn_dropout: 0.1
+  residual_dropout: 0.0
+  pooling: cls
+loss:
+  type: hybrid_pinball_main
+  main_tau: 0.6
+  aux_type: smooth_l1
+  beta: 0.1
+  main_weight: 1.0
+  aux_weight: 0.25
+  monotonic_weight: 0.05
+training:
+  batch_size: 64
+  epochs: 500
+  learning_rate: 0.0001
+  weight_decay: 1.0e-05
+  num_workers: 2
+  device: cuda
+  scheduler: cosine
+  early_stop_patience: 80
+  grad_clip_norm: 1.0
+  checkpoint_metric: val_q99p99_high_mae
+  secondary_checkpoint_metric: val_q99p99_log_pinball_tau0p6
+  secondary_checkpoint_name: checkpoint_best_pinball.pt

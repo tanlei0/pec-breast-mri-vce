@@ -1,0 +1,37 @@
+model:
+  pretrained_model: black-forest-labs/FLUX.2-klein-base-9B
+  image_size: 512
+  rank: 128
+  network_alpha: 128
+  lora_dropout: 0.0
+  text_encoder_out_layers: [9, 18, 27]
+data:
+  sampling: axial_tumor_top8_by_mask_area
+  patients: 1184
+  slices: 9447
+  train_jsonl: data/processed/pec_top8/train.jsonl
+  prompt_column: caption
+  mask_column: mask
+pec:
+  low: pre_min
+  high: target_q99p99_train_predicted_q99p99_inference
+  gamma: 2.2
+training:
+  seed: 20260522
+  epochs: 20
+  learning_rate: 0.0001
+  train_batch_size_per_gpu: 6
+  gradient_accumulation_steps: 1
+  mixed_precision: bf16
+  gradient_checkpointing: true
+  roi_loss_lambda: 4.0
+  roi_loss_normalize: true
+  caption_dropout_probability: 0.0
+  scheduler: constant_with_warmup
+  warmup_steps: 100
+  train_mu_reference_steps: 30
+inference:
+  seed: 20260627
+  steps: 30
+  guidance_scale: 3.0
+  prompt: synthetic post-contrast breast DCE-MRI slice, same anatomy, z-score normalized

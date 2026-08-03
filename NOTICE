@@ -1,0 +1,11 @@
+PEC Breast MRI Virtual Contrast Enhancement
+Copyright 2026 Qin Lei and contributors
+
+This repository includes an adaptation of the condition-token-only LoRA and
+reference-attention design described by EasyControl. EasyControl is distributed
+under the Apache License 2.0:
+https://github.com/Xiaojiu-z/EasyControl
+
+This repository does not redistribute FLUX.2 model files or medical imaging
+datasets. Users must obtain those assets from their original providers and
+follow the corresponding terms.

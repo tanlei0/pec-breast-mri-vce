@@ -1,0 +1,35 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pec-breast-mri-vce"
+version = "0.1.0"
+description = "Predictive Enhancement Calibration for latent breast MRI virtual contrast enhancement"
+readme = "README.md"
+requires-python = ">=3.10"
+license = {text = "Apache-2.0"}
+dependencies = [
+  "accelerate>=1.10",
+  "diffusers>=0.39.0.dev0",
+  "numpy>=1.26",
+  "Pillow>=10",
+  "PyYAML>=6",
+  "safetensors>=0.5",
+  "SimpleITK>=2.4",
+  "torch>=2.6",
+  "torchvision>=0.21",
+  "tqdm>=4.66",
+]
+
+[project.optional-dependencies]
+data = ["nibabel>=5.3"]
+fp8 = ["torchao>=0.14"]
+dev = ["pytest>=8", "ruff>=0.11"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py310"

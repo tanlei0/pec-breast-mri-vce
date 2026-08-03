@@ -1,0 +1,4 @@
+coordinate,mse,lpips,ssim_tumor,frd,auroc_contrast,auroc_tumor_roi,dice,hd95
+separate_source_target,0.9096,0.1079,0.4837,4.8870,0.8962,0.4395,0.5845,92.07
+shared_fixed_wide,0.8116,0.1042,0.4749,4.8381,0.9006,0.4237,0.5473,96.70
+shared_pec,0.7493,0.1017,0.4859,4.4295,0.9110,0.4496,0.5882,90.75

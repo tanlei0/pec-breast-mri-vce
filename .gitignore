@@ -1,0 +1,39 @@
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.venv/
+venv/
+
+# Local configuration and logs
+.env
+.env.*
+!.env.example
+logs/
+*.log
+
+# Medical data and generated datasets are never committed
+data/
+outputs/
+checkpoints/
+weights/
+models/
+*.dcm
+*.mha
+*.mhd
+*.nii
+*.nii.gz
+
+# Model artifacts belong on Hugging Face
+*.pt
+*.pth
+*.ckpt
+*.safetensors
+*.bin
+
+# Editor / OS
+.DS_Store
+.idea/
+.vscode/

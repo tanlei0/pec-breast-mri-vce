@@ -1,0 +1,14 @@
+name: pec-vce
+channels:
+  - pytorch
+  - nvidia
+  - conda-forge
+dependencies:
+  - python=3.11
+  - pip
+  - pip:
+      - git+https://github.com/huggingface/diffusers.git@ed0711878cfed79aba2e4cf0712b2fcd8bead577
+      - -e .[data]
+
+# The paper experiments used the development FLUX.2 implementation in
+# diffusers. See docs/REPRODUCIBILITY.md for the recorded environment versions.
