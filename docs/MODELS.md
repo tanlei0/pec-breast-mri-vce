@@ -10,11 +10,56 @@ pec/checkpoint_best.pt
 pec/config.yaml
 pec/normalization.json
 prompt/prompt_da_peakpost_bf16.pt
+encoding.json
 manifest.json
+SHA256SUMS
 ```
 
 The URL will be added after the model card and artifact hashes are checked.
 These files do not contain the FLUX.2 base model.
+
+The 9B base model uses the FLUX Non-Commercial License. The adapter release is
+therefore labelled for non-commercial research rather than Apache-2.0; the
+Apache-2.0 license in the GitHub repository applies only to repository-authored
+code. See the [HF release terms](../release/huggingface/TERMS.md) for the
+release boundary.
+
+## Prepare and upload the verified release
+
+Do not copy the complete challenge model directory: it also contains an FP8
+base transformer and VAE. The release helper selects only the six approved
+artifacts, verifies their archived hashes, removes local paths from metadata,
+and writes a portable model card, manifest, and `SHA256SUMS`.
+
+Authenticate locally with a Hugging Face write token. Do not paste the token
+into a shell command, configuration file, issue, or chat:
+
+```bash
+hf auth login
+hf auth whoami
+```
+
+First prepare a local release without uploading:
+
+```bash
+bash scripts/upload_hf_release.sh \
+  --repo-id <namespace>/pec-breast-mri-vce \
+  --source-stage /path/to/final/challenge/model_stage \
+  --prepare-only
+```
+
+After reviewing the printed file list, upload to a private model repository:
+
+```bash
+bash scripts/upload_hf_release.sh \
+  --repo-id <namespace>/pec-breast-mri-vce \
+  --source-stage /path/to/final/challenge/model_stage \
+  --private
+```
+
+Use `--public` only after the private repository, model card, checksums, and
+downloaded inference artifacts have been reviewed. Re-running `hf upload` is
+resumable and skips content already present on the Hub.
 
 ## BF16
 

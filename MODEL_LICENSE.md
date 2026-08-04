@@ -9,6 +9,7 @@ models, datasets, or pretrained weights.
 The released PEC adapter requires `black-forest-labs/FLUX.2-klein-base-9B`.
 The base model is not included here or in our planned adapter repository.
 Download it from its official Hugging Face page after accepting its license.
+The 9B base model is distributed under the FLUX Non-Commercial License.
 
 ## PEC challenge weights
 
@@ -21,6 +22,13 @@ We plan to publish only the original challenge artifacts:
 We will not publish a copied FLUX.2 transformer, VAE, text encoder, FP8 model, or
 other converted base-model weights. Conversion scripts in this repository let
 users construct BF16 or FP8 runtime variants from the official base model.
+
+The Hugging Face adapter package is labelled for non-commercial research
+because it depends on the FLUX.2 9B base model and because the training data
+include a CC BY-NC 4.0 collection. This is distinct from the Apache-2.0 license
+for repository-authored source code. The package includes a separate model card
+and terms notice; users remain responsible for complying with all upstream
+licenses and acceptable-use policies.
 
 ## Medical imaging data
 

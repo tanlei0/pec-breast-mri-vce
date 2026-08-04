@@ -20,6 +20,8 @@ outputs/
 checkpoints/
 weights/
 models/
+dist/
+release_stage/
 *.dcm
 *.mha
 *.mhd
