@@ -1,0 +1,30 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite the paper below."
+title: "Predictive Enhancement Calibration for Latent Breast MRI Virtual Contrast Enhancement"
+type: software
+authors:
+  - family-names: Lei
+    given-names: Qin
+    email: qinlei@hospital.cqmu.edu.cn
+  - family-names: Wu
+    given-names: Hao
+repository-code: "https://github.com/tanlei0/pec-breast-mri-vce"
+url: "https://openreview.net/forum?id=6UhQ7kz6i8"
+license: Apache-2.0
+keywords:
+  - virtual contrast enhancement
+  - breast MRI
+  - medical imaging
+  - intensity calibration
+  - latent flow transformer
+preferred-citation:
+  type: conference-paper
+  authors:
+    - family-names: Lei
+      given-names: Qin
+    - family-names: Wu
+      given-names: Hao
+  title: "Predictive Enhancement Calibration for Latent Breast MRI Virtual Contrast Enhancement"
+  collection-title: "MAMA-SYNTH Challenge at MICCAI"
+  year: 2026
+  notes: "Accepted for oral presentation; proceedings and arXiv identifiers pending."

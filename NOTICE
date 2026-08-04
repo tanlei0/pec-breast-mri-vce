@@ -6,6 +6,19 @@ reference-attention design described by EasyControl. EasyControl is distributed
 under the Apache License 2.0:
 https://github.com/Xiaojiu-z/EasyControl
 
+This work uses or refers users to the following external projects and datasets.
+They retain their own licenses, access conditions, and citation requirements:
+
+- FLUX.2: https://github.com/black-forest-labs/flux2
+- MAMA-MIA: https://github.com/LidiaGarrucho/MAMA-MIA
+- MAMA-SYNTH: https://github.com/mama-research/mama-synth
+- conditional-diffusion-breast-MRI:
+  https://github.com/sebastibar/conditional-diffusion-breast-MRI
+
+The conditional-diffusion-breast-MRI repository informed an earlier dataset
+sampling strategy; this notice does not imply that its source code is
+redistributed here.
+
 This repository does not redistribute FLUX.2 model files or medical imaging
 datasets. Users must obtain those assets from their original providers and
 follow the corresponding terms.
