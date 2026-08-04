@@ -1,8 +1,10 @@
 # Weights and runtime precision
 
-## Planned Hugging Face release
+## Verified Hugging Face release
 
-The Hugging Face repository will contain the unquantized challenge artifacts:
+The verified public release is available at
+[QinLei086/pec-breast-mri-vce](https://huggingface.co/QinLei086/pec-breast-mri-vce)
+and contains the unquantized challenge artifacts:
 
 ```text
 lora/easycontrol_lora.safetensors
@@ -15,7 +17,6 @@ manifest.json
 SHA256SUMS
 ```
 
-The URL will be added after the model card and artifact hashes are checked.
 These files do not contain the FLUX.2 base model.
 
 The 9B base model uses the FLUX Non-Commercial License. The adapter release is

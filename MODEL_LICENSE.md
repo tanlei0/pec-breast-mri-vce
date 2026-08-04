@@ -7,7 +7,8 @@ models, datasets, or pretrained weights.
 ## FLUX.2 base model
 
 The released PEC adapter requires `black-forest-labs/FLUX.2-klein-base-9B`.
-The base model is not included here or in our planned adapter repository.
+The base model is not included here or in the
+[public adapter repository](https://huggingface.co/QinLei086/pec-breast-mri-vce).
 Download it from its official Hugging Face page after accepting its license.
 The 9B base model is distributed under the FLUX Non-Commercial License.
 

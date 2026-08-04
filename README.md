@@ -10,7 +10,7 @@ natural-image generators to breast MRI virtual contrast enhancement.
 <p>
   <a href="https://openreview.net/forum?id=6UhQ7kz6i8"><img alt="Paper on OpenReview" src="https://img.shields.io/badge/Paper-OpenReview-8C1B13?style=flat-square"></a>
   <a href="#paper-and-model-release"><img alt="arXiv coming soon" src="https://img.shields.io/badge/arXiv-coming%20soon-B31B1B?style=flat-square&logo=arxiv&logoColor=white"></a>
-  <a href="#paper-and-model-release"><img alt="Hugging Face models coming soon" src="https://img.shields.io/badge/Models-coming%20soon-FFD21E?style=flat-square&logo=huggingface&logoColor=black"></a>
+  <a href="https://huggingface.co/QinLei086/pec-breast-mri-vce"><img alt="Hugging Face model weights" src="https://img.shields.io/badge/Models-Hugging%20Face-FFD21E?style=flat-square&logo=huggingface&logoColor=black"></a>
   <img alt="MICCAI 2026 oral" src="https://img.shields.io/badge/MICCAI%202026-Accepted%20%28Oral%29-6C5CE7?style=flat-square">
 </p>
 
@@ -32,6 +32,8 @@ natural-image generators to breast MRI virtual contrast enhancement.
 
 ## 🗞️ News
 
+- **2026-08-04:** Released the verified original challenge artifacts on
+  [Hugging Face](https://huggingface.co/QinLei086/pec-breast-mri-vce).
 - **2026-08-04:** Camera-ready manuscript submitted; public release
   documentation is being finalized.
 - **2026-08-01:** Accepted for an **oral presentation** at the MICCAI 2026
@@ -135,7 +137,8 @@ budget.
 
 ### 5. Run inference
 
-After downloading the released challenge artifacts:
+After downloading the released challenge artifacts from
+[Hugging Face](https://huggingface.co/QinLei086/pec-breast-mri-vce):
 
 ```bash
 bash recipes/infer_mama100.sh
@@ -155,17 +158,16 @@ their permanent identifiers are being prepared.
 |:--|:--|:--|
 | Camera-ready paper | Available | [OpenReview](https://openreview.net/forum?id=6UhQ7kz6i8) |
 | arXiv preprint | **Reserved — coming soon** | The arXiv badge and citation will be activated after an identifier is assigned |
-| Original challenge LoRA + PEC predictor | **Planned** | Hugging Face repository link will be added after model-card and checksum review |
+| Original challenge LoRA + PEC predictor | **Available** | [Hugging Face](https://huggingface.co/QinLei086/pec-breast-mri-vce) |
 | FLUX.2 base model | External dependency | [Black Forest Labs](https://huggingface.co/black-forest-labs/FLUX.2-klein-base-9B) |
 | MAMA-MIA images | External dataset | [Dataset repository](https://github.com/LidiaGarrucho/MAMA-MIA) |
 
-The Hugging Face release will contain the original, unquantized challenge
+The Hugging Face release contains the original, unquantized challenge
 adapter and PEC predictor. It will not redistribute FLUX.2 base weights.
 BF16/FP8 preparation scripts remain in this repository.
 
 <!-- Release maintainers:
      Replace the arXiv badge link and add the arXiv identifier here.
-     Replace the Models badge link with the final Hugging Face repository.
 -->
 
 ## 🗂️ Repository map
