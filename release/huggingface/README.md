@@ -1,6 +1,6 @@
 ---
 license: other
-license_name: FLUX Non-Commercial License
+license_name: flux-non-commercial-license
 license_link: https://huggingface.co/black-forest-labs/FLUX.2-klein-base-9B/blob/main/LICENSE.md
 base_model: black-forest-labs/FLUX.2-klein-base-9B
 library_name: diffusers
