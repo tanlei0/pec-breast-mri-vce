@@ -6,7 +6,9 @@ official MAMA-MIA release and the official MAMA-SYNTH preprocessing code.
 ## 1. Obtain the data
 
 1. Request/download MAMA-MIA from its official Synapse page.
-2. Clone the official challenge repository:
+2. To reproduce endpoint-predictor fitting and validation, download the public
+   [Yunnan breast DCE-MRI cohort](https://doi.org/10.5281/zenodo.8068383).
+3. Clone the official challenge repository:
 
    ```bash
    git clone https://github.com/mama-research/mama-synth.git external/mama-synth
@@ -53,7 +55,30 @@ python scripts/select_mama100.py \
 MAMA87 is a historical axial-only subset of MAMA100; the paper's principal
 tables use all 100 cases.
 
-## JSONL contract
+## 4. Reconstruct the PEC predictor split
+
+The endpoint predictor uses source-only statistics from the public MAMA-MIA and
+[Yunnan breast DCE-MRI](https://doi.org/10.5281/zenodo.8068383) datasets. The
+split is patient-disjoint:
+
+| Predictor partition | Patients | Cached records | Role |
+|:--|--:|--:|:--|
+| MAMA training pool | 1,406 | 13,899 | Predictor fitting |
+| Yunnan train | 80 | 5,957 | Predictor fitting, oversampled |
+| Yunnan validation | 20 | 199 | Checkpoint selection and held-out predictor evaluation |
+
+The two training sources are sampled at approximately 70:30 after Yunnan
+oversampling, yielding 19,856 training records. Each record contains 47
+source-only intensity-statistic tokens. Checkpoint selection minimizes the
+Yunnan-validation Q99.99 upper-endpoint MAE; this 20-patient partition is a
+validation set, not an independent final test set.
+
+[`splits/yunnan_predictor_split.json`](../splits/yunnan_predictor_split.json)
+records the fixed 80/20 patient-level split (seed `20260610`) without images or
+local paths. The MAMA predictor pool excludes the fixed MAMA100 development
+cohort.
+
+## 5. JSONL contract
 
 Generator training expects `source`, `target`, `caption`, `mask`, and
 `case_id`. Inference additionally uses `input_mha`, `target_mha`,

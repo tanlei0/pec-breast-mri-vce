@@ -32,13 +32,12 @@ echo "Verifying the persistent release stage..."
 
 "${HF}" auth whoami
 echo "Uploading ${STAGE_DIR}"
-echo "Destination: https://huggingface.co/${REPO_ID} (private)"
+echo "Destination: https://huggingface.co/${REPO_ID}"
 
 set +e
 "${HF}" upload "${REPO_ID}" "${STAGE_DIR}" . \
   --repo-type model \
-  --private \
-  --commit-message "Release original MAMA-SYNTH challenge artifacts"
+  --commit-message "Update arXiv metadata and reproduction documentation"
 status=$?
 set -e
 

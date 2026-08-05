@@ -18,7 +18,7 @@ The full machine-readable settings are in `configs/`.
 
 ## Recorded software environment
 
-The camera-ready experiments used Python 3.11, PyTorch 2.10.0,
+The reported experiments used Python 3.11, PyTorch 2.10.0,
 torchvision 0.25.0, Accelerate 1.13.0, a FLUX.2-capable development snapshot of
 Diffusers commit `ed0711878cfed79aba2e4cf0712b2fcd8bead577` (reported as
 0.39.0.dev0), Transformers 5.9.0, SimpleITK 2.5.5, and NumPy 2.4.6.

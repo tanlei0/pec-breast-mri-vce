@@ -1,10 +1,10 @@
 experiment:
-  name: pec_q99p99_ft_transformer
+  name: PEC_V3_QTokenTransformer_CDBStyle_MAMA_Yunnan_7to3
   output_dir: outputs/pec_predictor
   seed: 20260610
 data:
   train_jsonl: data/processed/predictor/train.jsonl
-  val_jsonl: data/processed/predictor/yunnan_val20.jsonl
+  val_jsonl: data/processed/predictor/yunnan_val20_multislice.jsonl
   cache_dir: outputs/pec_predictor/cache
   input_mha_column: input_mha
   target_mha_column: target_mha
@@ -33,24 +33,28 @@ model:
   ffn_dropout: 0.1
   residual_dropout: 0.0
   pooling: cls
+  tokenizer: ft_linear_embeddings_plus_type_level
+  official_backend: torch.nn.MultiheadAttention
+  official_reference: yandex-research/rtdl-revisiting-models FTTransformer
 loss:
-  type: hybrid_pinball_main
-  main_tau: 0.6
-  aux_type: smooth_l1
+  type: smooth_l1_under
   beta: 0.1
   main_weight: 1.0
   aux_weight: 0.25
+  under_weight: 0.02
   monotonic_weight: 0.05
 training:
   batch_size: 64
   epochs: 500
   learning_rate: 0.0001
   weight_decay: 1.0e-05
+  zero_weight_decay_for_tokenizer_norm_bias: true
   num_workers: 2
   device: cuda
   scheduler: cosine
+  eval_train_every_epoch: true
+  write_history_csv: true
+  plot_history_every_epoch: true
   early_stop_patience: 80
   grad_clip_norm: 1.0
   checkpoint_metric: val_q99p99_high_mae
-  secondary_checkpoint_metric: val_q99p99_log_pinball_tau0p6
-  secondary_checkpoint_name: checkpoint_best_pinball.pt

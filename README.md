@@ -2,16 +2,16 @@
 
 # Predictive Enhancement Calibration for Latent Breast MRI VCE
 
-**Official implementation of our MICCAI 2026 MAMA-SYNTH oral paper**
+**Official implementation of our MICCAI 2026 MAMA-SYNTH oral paper and Top-3 challenge submission**
 
 Source-predictive, shared intensity calibration for adapting latent
 natural-image generators to breast MRI virtual contrast enhancement.
 
 <p>
-  <a href="https://openreview.net/forum?id=6UhQ7kz6i8"><img alt="Paper on OpenReview" src="https://img.shields.io/badge/Paper-OpenReview-8C1B13?style=flat-square"></a>
-  <a href="#paper-and-model-release"><img alt="arXiv coming soon" src="https://img.shields.io/badge/arXiv-coming%20soon-B31B1B?style=flat-square&logo=arxiv&logoColor=white"></a>
+  <a href="https://arxiv.org/abs/2608.03612"><img alt="arXiv paper" src="https://img.shields.io/badge/arXiv-2608.03612-B31B1B?style=flat-square&logo=arxiv&logoColor=white"></a>
   <a href="https://huggingface.co/QinLei086/pec-breast-mri-vce"><img alt="Hugging Face model weights" src="https://img.shields.io/badge/Models-Hugging%20Face-FFD21E?style=flat-square&logo=huggingface&logoColor=black"></a>
   <img alt="MICCAI 2026 oral" src="https://img.shields.io/badge/MICCAI%202026-Accepted%20%28Oral%29-6C5CE7?style=flat-square">
+  <a href="https://www.ub.edu/mama-synth/mama-synth.html#final-rankings"><img alt="MAMA-SYNTH Top-3 submission" src="https://img.shields.io/badge/MAMA--SYNTH-Top--3%20Submission-00B8D9?style=flat-square"></a>
 </p>
 
 <p>
@@ -21,7 +21,7 @@ natural-image generators to breast MRI virtual contrast enhancement.
   <a href="https://github.com/tanlei0/pec-breast-mri-vce/stargazers"><img alt="GitHub stars" src="https://img.shields.io/github/stars/tanlei0/pec-breast-mri-vce?style=flat-square&logo=github"></a>
 </p>
 
-<p><a href="https://openreview.net/forum?id=6UhQ7kz6i8">Paper</a> · <a href="docs/DATA.md">Data</a> · <a href="docs/MODELS.md">Models</a> · <a href="docs/REPRODUCIBILITY.md">Reproducibility</a> · <a href="results/">Results</a> · <a href="#citation">Citation</a></p>
+<p><a href="https://arxiv.org/abs/2608.03612">Paper</a> · <a href="docs/DATA.md">Data</a> · <a href="docs/MODELS.md">Models</a> · <a href="docs/REPRODUCIBILITY.md">Reproducibility</a> · <a href="results/">Results</a> · <a href="#citation">Citation</a></p>
 
 </div>
 
@@ -30,14 +30,43 @@ natural-image generators to breast MRI virtual contrast enhancement.
 > endpoint from the pre-contrast image and uses one case-adaptive coordinate for
 > source encoding and output decoding.
 
+## Abstract
+
+Virtual contrast enhancement (VCE) synthesizes enhanced breast MR images from
+pre-contrast acquisitions. Modern latent generators offer strong image priors,
+but their bounded natural-image autoencoders conflict with the non-canonical
+intensity scale of MRI. We show that the upper bound can alter radiomic fidelity
+before generation, while scaling source and target independently creates a
+coordinate inconsistency. We propose Predictive Enhancement Calibration (PEC),
+which represents each pair in a shared, case-adaptive coordinate during training
+and predicts its unavailable upper endpoint from the pre-contrast image at
+inference. We integrate PEC with a pretrained FLUX latent flow transformer via
+parameter-efficient reference conditioning. Target round trips first isolate
+representation loss before generation; near-matched conditional models then
+compare PEC with fixed-wide and separate coordinates under comparable training
+budgets and backbone settings. On the fixed internal MAMA100 development cohort,
+PEC improves all eight point estimates in this source-only VCE setting, with
+paired evidence strongest for MSE and LPIPS.
+
+## Challenge objective
+
+<p align="center">
+  <a href="https://mamasynth.grand-challenge.org/">
+    <img src="assets/mama_synth_challenge_objective.png" width="100%" alt="MAMA-SYNTH challenge objective: synthesize peak-enhancement breast MRI from a pre-contrast acquisition">
+  </a>
+</p>
+<p align="center"><em>
+The MAMA-SYNTH task synthesizes peak-enhancement breast MRI from a pre-contrast
+acquisition. Image courtesy of the challenge organizers.
+</em></p>
+
 ## 🗞️ News
 
-- **2026-08-04:** Released the verified original challenge artifacts on
+- **2026-08-04:** The verified original challenge weights are available on
   [Hugging Face](https://huggingface.co/QinLei086/pec-breast-mri-vce).
-- **2026-08-04:** Camera-ready manuscript submitted; public release
-  documentation is being finalized.
 - **2026-08-01:** Accepted for an **oral presentation** at the MICCAI 2026
-  MAMA-SYNTH Challenge.
+  MAMA-SYNTH Challenge. Team **tanlei086** achieved a
+  [Top-3 challenge submission](https://www.ub.edu/mama-synth/mama-synth.html#final-rankings).
 
 ## ✨ Highlights
 
@@ -90,6 +119,18 @@ Acquired peak contrast, separate-coordinate synthesis, and shared PEC
 synthesis with matched lesion crops.
 </em></p>
 
+<details>
+<summary><strong>PEC predictor convergence diagnostics</strong></summary>
+
+<p align="center">
+  <img src="results/training/pec_predictor_training_curves.png" width="92%" alt="PEC endpoint predictor training curves">
+</p>
+
+The identifier-free epoch history and checkpoint-selection note are available
+in [`results/training/`](results/training/).
+
+</details>
+
 ## 🚀 Quick start
 
 ### 1. Install
@@ -111,7 +152,8 @@ software versions are listed in
    [FLUX.2 [klein] Base 9B](https://huggingface.co/black-forest-labs/FLUX.2-klein-base-9B).
 2. Follow [`docs/DATA.md`](docs/DATA.md) to obtain
    [MAMA-MIA](https://github.com/LidiaGarrucho/MAMA-MIA), run the official
-   MAMA-SYNTH preprocessing, and reconstruct the paper splits.
+   MAMA-SYNTH preprocessing, and reconstruct the paper splits. Reproducing PEC
+   predictor training additionally requires the public Yunnan DCE-MRI dataset.
 3. Follow [`docs/MODELS.md`](docs/MODELS.md) for the adapter, PEC predictor,
    and optional local FP8 conversion.
 
@@ -149,38 +191,32 @@ recreate the challenge's FP8 base-transformer runtime locally, see
 [`docs/MODELS.md`](docs/MODELS.md).
 
 <a id="paper-and-model-release"></a>
-## 📦 Paper and model release
-
-The repository keeps stable locations for the paper and model artifacts while
-their permanent identifiers are being prepared.
+## 📦 Resources
 
 | Artifact | Status | Location |
 |:--|:--|:--|
-| Camera-ready paper | Available | [OpenReview](https://openreview.net/forum?id=6UhQ7kz6i8) |
-| arXiv preprint | **Reserved — coming soon** | The arXiv badge and citation will be activated after an identifier is assigned |
+| arXiv preprint | **Available** | [arXiv:2608.03612](https://arxiv.org/abs/2608.03612) |
 | Original challenge LoRA + PEC predictor | **Available** | [Hugging Face](https://huggingface.co/QinLei086/pec-breast-mri-vce) |
 | FLUX.2 base model | External dependency | [Black Forest Labs](https://huggingface.co/black-forest-labs/FLUX.2-klein-base-9B) |
 | MAMA-MIA images | External dataset | [Dataset repository](https://github.com/LidiaGarrucho/MAMA-MIA) |
+| Yunnan predictor data | External dataset | [Zenodo:8068383](https://doi.org/10.5281/zenodo.8068383) |
+| MAMA-SYNTH challenge | Benchmark | [Grand Challenge](https://mamasynth.grand-challenge.org/) |
 
 The Hugging Face release contains the original, unquantized challenge
 adapter and PEC predictor. It will not redistribute FLUX.2 base weights.
 BF16/FP8 preparation scripts remain in this repository.
 
-<!-- Release maintainers:
-     Replace the arXiv badge link and add the arXiv identifier here.
--->
-
 ## 🗂️ Repository map
 
 | Path | Purpose |
 |:--|:--|
-| [`assets/`](assets/) | Architecture and qualitative paper figures |
+| [`assets/`](assets/) | Challenge objective, architecture, and qualitative figures |
 | [`configs/`](configs/) | Predictor and generator experiment configurations |
 | [`docs/DATA.md`](docs/DATA.md) | Dataset access, preprocessing, and split reconstruction |
 | [`docs/MODELS.md`](docs/MODELS.md) | Weight-release boundary and runtime precision |
 | [`docs/REPRODUCIBILITY.md`](docs/REPRODUCIBILITY.md) | Recorded environment and evaluation contract |
 | [`recipes/`](recipes/) | End-to-end training and inference entry points |
-| [`results/`](results/) | Machine-readable MAMA100 metrics and bootstrap intervals |
+| [`results/`](results/) | Machine-readable MAMA100 metrics, intervals, and sanitized training traces |
 | [`scripts/`](scripts/) | Data preparation, training, inference, evaluation, and conversion |
 | [`splits/`](splits/) | Public case-ID manifests without patient images |
 | [`src/`](src/) | PEC predictor and FLUX.2 reference-conditioning implementation |
@@ -215,46 +251,29 @@ implementations that informed this work:
 We thank the maintainers and contributors of these projects for making their
 work available to the medical-imaging community.
 
-### Funding
-
-This work was supported by the Chongqing Science and Technology Bureau under
-the 2024 Key Project of Technology Innovation and Application Development,
-“Research and Application of Precision Interactive Integrated Medical Service
-Technology” (Grant No. **CSTB2024TIAD-KPX0046**), and the Major Project of
-Technology Innovation and Application Development, “Key Technologies and
-Platform Development of Adaptive Multi-Task Large Medical Models for
-Intelligent Diagnosis and Treatment” (Grant No.
-**CSTB2025TIAD-STX0029**).
-
 <a id="citation"></a>
 ## 📝 Citation
 
-Proceedings and arXiv metadata will be added as soon as their permanent records
-are available. Until then, please use the provisional citation below or the
+Please cite the [arXiv preprint](https://arxiv.org/abs/2608.03612) or use the
 repository's [`CITATION.cff`](CITATION.cff).
 
 ```bibtex
-@inproceedings{lei2026pec,
-  title     = {Predictive Enhancement Calibration for Latent Breast MRI
-               Virtual Contrast Enhancement},
-  author    = {Lei, Qin and Wu, Hao},
-  booktitle = {MAMA-SYNTH Challenge at MICCAI},
-  year      = {2026},
-  note      = {Accepted for oral presentation}
+@misc{lei2026predictiveenhancementcalibrationlatent,
+  title         = {Predictive Enhancement Calibration for Latent Breast MRI
+                   Virtual Contrast Enhancement},
+  author        = {Qin Lei and Hao Wu},
+  year          = {2026},
+  eprint        = {2608.03612},
+  archivePrefix = {arXiv},
+  primaryClass  = {eess.IV},
+  url           = {https://arxiv.org/abs/2608.03612}
 }
 ```
 
 ## 📬 Contact
 
-For research questions and release-related correspondence, please contact:
-
 **Dr. Qin Lei**<br>
-Center for Big Data and Intelligent Medicine, The First Affiliated Hospital of
-Chongqing Medical University<br>
 Email: [qinlei@hospital.cqmu.edu.cn](mailto:qinlei@hospital.cqmu.edu.cn)
-
-For reproducibility problems or code bugs, please
-[open a GitHub issue](https://github.com/tanlei0/pec-breast-mri-vce/issues).
 
 ## 📄 License
 

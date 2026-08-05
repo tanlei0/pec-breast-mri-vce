@@ -9,7 +9,11 @@ authors:
   - family-names: Wu
     given-names: Hao
 repository-code: "https://github.com/tanlei0/pec-breast-mri-vce"
-url: "https://openreview.net/forum?id=6UhQ7kz6i8"
+url: "https://arxiv.org/abs/2608.03612"
+identifiers:
+  - type: doi
+    value: "10.48550/arXiv.2608.03612"
+    description: "DOI for the arXiv preprint"
 license: Apache-2.0
 keywords:
   - virtual contrast enhancement
@@ -18,13 +22,14 @@ keywords:
   - intensity calibration
   - latent flow transformer
 preferred-citation:
-  type: conference-paper
+  type: article
   authors:
     - family-names: Lei
       given-names: Qin
     - family-names: Wu
       given-names: Hao
   title: "Predictive Enhancement Calibration for Latent Breast MRI Virtual Contrast Enhancement"
-  collection-title: "MAMA-SYNTH Challenge at MICCAI"
+  journal: "arXiv"
   year: 2026
-  notes: "Accepted for oral presentation; proceedings and arXiv identifiers pending."
+  doi: "10.48550/arXiv.2608.03612"
+  url: "https://arxiv.org/abs/2608.03612"

@@ -18,10 +18,47 @@ tags:
 
 Original challenge artifacts for **Predictive Enhancement Calibration for
 Latent Breast MRI Virtual Contrast Enhancement**, accepted for an oral
-presentation at the MICCAI 2026 MAMA-SYNTH Challenge.
+presentation at the MICCAI 2026 MAMA-SYNTH Challenge and recognized as a
+Top-3 challenge submission.
 
-[Paper](https://openreview.net/forum?id=6UhQ7kz6i8) ·
+[Paper](https://arxiv.org/abs/2608.03612) ·
 [Code and reproduction guide](https://github.com/tanlei0/pec-breast-mri-vce)
+
+## News
+
+- **2026-08-04:** The verified original challenge weights were released here.
+- **2026-08-01:** Accepted for an **oral presentation**. Team **tanlei086**
+  achieved a [Top-3 challenge submission](https://www.ub.edu/mama-synth/mama-synth.html#final-rankings).
+
+## Abstract
+
+Virtual contrast enhancement (VCE) synthesizes enhanced breast MR images from
+pre-contrast acquisitions. Modern latent generators offer strong image priors,
+but their bounded natural-image autoencoders conflict with the non-canonical
+intensity scale of MRI. We show that the upper bound can alter radiomic fidelity
+before generation, while scaling source and target independently creates a
+coordinate inconsistency. We propose Predictive Enhancement Calibration (PEC),
+which represents each pair in a shared, case-adaptive coordinate during training
+and predicts its unavailable upper endpoint from the pre-contrast image at
+inference. We integrate PEC with a pretrained FLUX latent flow transformer via
+parameter-efficient reference conditioning. Target round trips first isolate
+representation loss before generation; near-matched conditional models then
+compare PEC with fixed-wide and separate coordinates under comparable training
+budgets and backbone settings. On the fixed internal MAMA100 development cohort,
+PEC improves all eight point estimates in this source-only VCE setting, with
+paired evidence strongest for MSE and LPIPS.
+
+## Challenge objective
+
+<p align="center">
+  <a href="https://mamasynth.grand-challenge.org/">
+    <img src="assets/mama_synth_challenge_objective.png" width="100%" alt="MAMA-SYNTH challenge objective">
+  </a>
+</p>
+<p align="center"><em>
+Synthesize peak-enhancement breast MRI from a pre-contrast acquisition. Image
+courtesy of the MAMA-SYNTH organizers.
+</em></p>
 
 ## Model description
 
@@ -44,6 +81,7 @@ pec/normalization.json              # 47-token normalization statistics
 prompt/prompt_da_peakpost_bf16.pt   # fixed challenge prompt embedding
 encoding.json                       # shared PEC intensity contract
 manifest.json                       # provenance and source/release hashes
+assets/mama_synth_challenge_objective.png  # official task illustration
 SHA256SUMS                          # release-file checksums
 ```
 
@@ -76,6 +114,10 @@ locally from the licensed base weights; it is not redistributed.
 
 - Training data: tumour-positive DUKE and ISPY2 slices prepared through the
   MAMA-SYNTH pipeline; at most eight peak-lesion axial slices per patient.
+- PEC predictor: 1,406 MAMA training patients plus 80 public Yunnan cases;
+  20 patient-disjoint Yunnan cases are held out for checkpoint selection. The
+  [80/20 patient manifest](https://github.com/tanlei0/pec-breast-mri-vce/blob/main/splits/yunnan_predictor_split.json)
+  is public.
 - Development cohort: MAMA100.
 - Generator: 20 epochs, rank 128, ROI-weighted flow loss.
 - Inference: 30 steps, source-only PEC endpoint, shared intensity coordinate.
@@ -94,13 +136,15 @@ FLUX.2 license, dataset terms, and applicable acceptable-use policies.
 ## Citation
 
 ```bibtex
-@inproceedings{lei2026pec,
-  title     = {Predictive Enhancement Calibration for Latent Breast MRI
-               Virtual Contrast Enhancement},
-  author    = {Lei, Qin and Wu, Hao},
-  booktitle = {MAMA-SYNTH Challenge at MICCAI},
-  year      = {2026},
-  note      = {Accepted for oral presentation}
+@misc{lei2026predictiveenhancementcalibrationlatent,
+  title         = {Predictive Enhancement Calibration for Latent Breast MRI
+                   Virtual Contrast Enhancement},
+  author        = {Qin Lei and Hao Wu},
+  year          = {2026},
+  eprint        = {2608.03612},
+  archivePrefix = {arXiv},
+  primaryClass  = {eess.IV},
+  url           = {https://arxiv.org/abs/2608.03612}
 }
 ```
 

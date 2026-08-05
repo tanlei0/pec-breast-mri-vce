@@ -219,6 +219,8 @@ def build_release(stage: Path, output: Path, repo_id: str, template_dir: Path) -
         render_template(template_dir / "README.md", repo_id), encoding="utf-8"
     )
     shutil.copy2(template_dir / "TERMS.md", output / "TERMS.md")
+    if (template_dir / "assets").is_dir():
+        shutil.copytree(template_dir / "assets", output / "assets")
 
     artifact_files: dict[str, dict[str, Any]] = {}
     for relative, source_record in source_records.items():
@@ -245,7 +247,7 @@ def build_release(stage: Path, output: Path, repo_id: str, template_dir: Path) -
         "release": "pec-breast-mri-vce-challenge",
         "repository": repo_id,
         "generated_utc": datetime.now(timezone.utc).isoformat(),
-        "paper": "https://openreview.net/forum?id=6UhQ7kz6i8",
+        "paper": "https://arxiv.org/abs/2608.03612",
         "code": "https://github.com/tanlei0/pec-breast-mri-vce",
         "base_model": BASE_MODEL,
         "base_model_included": False,
