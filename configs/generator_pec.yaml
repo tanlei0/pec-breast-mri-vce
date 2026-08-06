@@ -30,6 +30,9 @@ training:
   scheduler: constant_with_warmup
   warmup_steps: 100
   train_mu_reference_steps: 30
+  checkpointing_epochs: 1
+  checkpointing_start_steps: 1
+  report_to: tensorboard
 inference:
   seed: 20260627
   steps: 30

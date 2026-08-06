@@ -19,6 +19,22 @@ SHA256SUMS
 
 These files do not contain the FLUX.2 base model.
 
+## Download and run the released artifacts
+
+After accepting the FLUX.2 base-model license and reconstructing MAMA100, run:
+
+```bash
+bash recipes/infer_mama100.sh
+```
+
+The recipe downloads `QinLei086/pec-breast-mri-vce` to
+`models/pec-breast-mri-vce`, loads `pec/normalization.json`, writes endpoint
+predictions and PEC-calibrated source PNGs, uses the released
+`prompt/prompt_da_peakpost_bf16.pt`, and then loads the LoRA. Set
+`PREPARE_ONLY=1` to verify the complete predictor/encoding path without loading
+the licensed 9B base model. All locations can be overridden through the
+environment variables at the top of the recipe.
+
 The 9B base model uses the FLUX Non-Commercial License. The adapter release is
 therefore labelled for non-commercial research rather than Apache-2.0; the
 Apache-2.0 license in the GitHub repository applies only to repository-authored

@@ -20,7 +20,7 @@ if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
 from pec_predictor.dataset import PECCacheDataset, collate_pec_batch  # noqa: E402
-from pec_predictor.io import finite_values, load_config, read_jsonl, read_mha, write_json  # noqa: E402
+from pec_predictor.io import finite_values, load_config, read_jsonl, read_mha, resolve_normalization, write_json  # noqa: E402
 from pec_predictor.model import build_model  # noqa: E402
 
 
@@ -28,6 +28,12 @@ def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Evaluate a trained PEC predictor checkpoint.")
     parser.add_argument("--config", type=Path, required=True)
     parser.add_argument("--checkpoint", type=Path, default=None)
+    parser.add_argument(
+        "--normalization",
+        type=Path,
+        default=None,
+        help="Optional normalization.json. Defaults to a checkpoint sibling, checkpoint metadata, then config cache.",
+    )
     parser.add_argument("--out-dir", type=Path, default=None)
     parser.add_argument("--splits", nargs="+", default=["train", "val"], choices=["train", "val"])
     parser.add_argument("--batch-size", type=int, default=256)
@@ -43,14 +49,6 @@ def resolve_device(config: dict[str, Any], override: str | None) -> torch.device
         print("[warn] CUDA unavailable; using CPU")
         wanted = "cpu"
     return torch.device(wanted)
-
-
-def load_normalization(cache_dir: Path) -> dict[str, np.ndarray]:
-    data = json.loads((cache_dir / "normalization.json").read_text(encoding="utf-8"))
-    return {
-        "value_mean": np.asarray(data["value_mean"], dtype=np.float32),
-        "value_std": np.asarray(data["value_std"], dtype=np.float32),
-    }
 
 
 def make_loader(cache_path: Path, normalization: dict[str, np.ndarray], batch_size: int) -> DataLoader:
@@ -416,7 +414,13 @@ def main() -> int:
 
     device = resolve_device(config, args.device)
     cache_dir = Path(config["data"]["cache_dir"])
-    normalization = load_normalization(cache_dir)
+    ckpt = torch.load(checkpoint, map_location="cpu", weights_only=False)
+    normalization, normalization_source = resolve_normalization(
+        config=config,
+        checkpoint_path=checkpoint,
+        checkpoint=ckpt,
+        explicit_path=args.normalization,
+    )
     target_names = list(config["target"]["names"])
     main_target = str(config["target"]["main_name"])
 
@@ -425,7 +429,6 @@ def main() -> int:
     # config plus NumPy normalization arrays in addition to the state dict.
     # PyTorch >=2.6 defaults to weights_only=True, which rejects those trusted
     # metadata objects unless the legacy/full loader is requested explicitly.
-    ckpt = torch.load(checkpoint, map_location=device, weights_only=False)
     model.load_state_dict(ckpt["model"])
 
     all_metrics: dict[str, Any] = {}
@@ -456,6 +459,7 @@ def main() -> int:
             "checkpoint": str(checkpoint),
             "config": str(args.config.resolve()),
             "epoch": int(ckpt.get("epoch", -1)),
+            "normalization": normalization_source,
             "splits": all_metrics,
             "decode_upper_bound_val": image_summary,
         },

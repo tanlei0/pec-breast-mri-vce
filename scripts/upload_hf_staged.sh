@@ -37,7 +37,7 @@ echo "Destination: https://huggingface.co/${REPO_ID}"
 set +e
 "${HF}" upload "${REPO_ID}" "${STAGE_DIR}" . \
   --repo-type model \
-  --commit-message "Update arXiv metadata and reproduction documentation"
+  --commit-message "Complete source-only reproduction documentation"
 status=$?
 set -e
 

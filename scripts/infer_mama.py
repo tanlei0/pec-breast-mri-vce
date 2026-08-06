@@ -46,6 +46,12 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--output-dir", type=Path, required=True)
     parser.add_argument("--save-png-dir", type=Path, default=None)
     parser.add_argument("--prompt", default=None)
+    parser.add_argument(
+        "--prompt-embedding",
+        type=Path,
+        default=None,
+        help="Optional released fixed prompt .pt; bypasses text encoding and reproduces the challenge conditioning.",
+    )
     parser.add_argument("--prompt-column", default="caption")
     parser.add_argument("--height", type=int, default=512)
     parser.add_argument("--width", type=int, default=512)
@@ -66,6 +72,7 @@ def parse_args() -> argparse.Namespace:
         help="Diagnostic mode: include condition tokens and extract reference K/V on every denoising step.",
     )
     parser.add_argument("--overwrite", action="store_true")
+    parser.add_argument("--validate-only", action="store_true", help="Validate data, PEC highs, LoRA, and prompt payload, then exit before loading FLUX.2.")
     parser.add_argument(
         "--decode-mode",
         choices=["fixed_window", "pec_q99p99_pred", "pec_q99p99_oracle", "pec_target_max_oracle"],
@@ -76,7 +83,7 @@ def parse_args() -> argparse.Namespace:
         "--pec-predictions-csv",
         type=Path,
         default=None,
-        help="CSV with per-case predicted highs, usually q99p99_pred_high from PEC predictor evaluation.",
+        help="Optional CSV with per-case predicted highs. Prepared PEC JSONL may instead contain pec_pred_high.",
     )
     parser.add_argument("--pec-target-name", default="q99p99")
     parser.add_argument("--pec-gamma", type=float, default=2.2)
@@ -102,6 +109,20 @@ def prompt_for_record(record: dict, *, prompt_column: str, fallback: str | None)
     if not isinstance(value, str) or not value.strip():
         raise ValueError(f"{record.get('case_id')}: missing prompt column {prompt_column!r}")
     return value.strip()
+
+
+def load_fixed_prompt_payload(path: Path | None) -> dict | None:
+    if path is None:
+        return None
+    if not path.is_file():
+        raise FileNotFoundError(path)
+    payload = torch.load(path, map_location="cpu", weights_only=False)
+    if not isinstance(payload, dict) or not isinstance(payload.get("prompt_embeds"), torch.Tensor):
+        raise ValueError(f"{path}: expected a prompt_embeds tensor payload")
+    embeds = payload["prompt_embeds"]
+    if embeds.ndim != 3 or embeds.shape[0] != 1:
+        raise ValueError(f"unexpected fixed prompt shape: {tuple(embeds.shape)}")
+    return payload
 
 
 def read_mha_array(path: str | Path) -> np.ndarray:
@@ -153,12 +174,12 @@ def resolve_dynamic_decode_bounds(
     pre = read_mha_array(record["input_mha"])
     low = float(np.min(finite_values(pre)))
     if decode_mode == "pec_q99p99_pred":
-        if pec_highs is None:
-            raise ValueError("--decode-mode pec_q99p99_pred requires --pec-predictions-csv")
         case_id = str(record["case_id"])
-        if case_id not in pec_highs:
-            raise KeyError(f"{case_id}: missing PEC predicted high")
-        return low, float(pec_highs[case_id])
+        if pec_highs is not None and case_id in pec_highs:
+            return low, float(pec_highs[case_id])
+        if record.get("pec_pred_high") is not None:
+            return low, float(record["pec_pred_high"])
+        raise KeyError(f"{case_id}: missing PEC predicted high in CSV and JSONL")
 
     target = read_mha_array(record["target_mha"])
     target_values = finite_values(target)
@@ -174,7 +195,8 @@ def generate_force_extract_every_step(
     pipe: Flux2KleinKVPipeline,
     *,
     image: Image.Image,
-    prompt: str,
+    prompt: str | None,
+    prompt_embeds: torch.Tensor | None,
     height: int,
     width: int,
     num_inference_steps: int,
@@ -187,7 +209,7 @@ def generate_force_extract_every_step(
         prompt=prompt,
         height=height,
         width=width,
-        prompt_embeds=None,
+        prompt_embeds=prompt_embeds,
         callback_on_step_end_tensor_inputs=["latents"],
     )
     pipe._attention_kwargs = None
@@ -206,7 +228,7 @@ def generate_force_extract_every_step(
 
     prompt_embeds, text_ids = pipe.encode_prompt(
         prompt=prompt,
-        prompt_embeds=None,
+        prompt_embeds=prompt_embeds,
         device=device,
         num_images_per_prompt=num_images_per_prompt,
         max_sequence_length=max_sequence_length,
@@ -316,8 +338,32 @@ def main() -> int:
         raise ValueError("--hybrid-decode and --shrinkage-decode are mutually exclusive")
     metadata_jsonl = args.metadata_jsonl or args.dataset_dir / "val.jsonl"
     records = resolve_records(metadata_jsonl, limit=args.limit, case_ids=args.case_id)
+    for record in records:
+        case_id = str(record.get("case_id", "<unknown>"))
+        for key in ("source", "input_mha"):
+            if not record.get(key) or not Path(record[key]).is_file():
+                raise FileNotFoundError(f"{case_id}: missing {key}={record.get(key)}")
+        if args.decode_mode == "pec_q99p99_pred" and args.pec_predictions_csv is None and record.get("pec_pred_high") is None:
+            raise KeyError(f"{case_id}: predicted PEC decode requires pec_pred_high or --pec-predictions-csv")
+        if args.prompt_embedding is None:
+            prompt_for_record(record, prompt_column=args.prompt_column, fallback=args.prompt)
     window = load_window(args.dataset_dir) if args.decode_mode == "fixed_window" else None
     pec_highs = load_pec_highs(args.pec_predictions_csv, args.pec_target_name) if args.pec_predictions_csv else None
+    if args.decode_mode == "pec_q99p99_pred" and pec_highs is not None:
+        missing_highs = sorted(str(record["case_id"]) for record in records if str(record["case_id"]) not in pec_highs and record.get("pec_pred_high") is None)
+        if missing_highs:
+            raise KeyError(f"missing PEC highs for {missing_highs[:20]}")
+    prompt_payload = load_fixed_prompt_payload(args.prompt_embedding)
+    if args.lora_dir is not None:
+        lora_path = args.lora_dir / args.lora_weight_name
+        if not lora_path.is_file():
+            raise FileNotFoundError(lora_path)
+    if args.validate_only:
+        print(
+            f"[preflight] validated {len(records)} inference records; "
+            f"prompt_embedding={args.prompt_embedding is not None}; lora={args.lora_dir is not None}"
+        )
+        return 0
     dtype = dtype_from_arg(args.dtype)
 
     if args.device.startswith("cuda") and not torch.cuda.is_available():
@@ -385,6 +431,18 @@ def main() -> int:
         pipe.__class__ = _DevicePinnedPipe
     else:
         pipe.to(args.device)
+
+    fixed_prompt_embeds = None
+    fixed_prompt_text = None
+    prompt_max_sequence_length = args.max_sequence_length
+    prompt_text_encoder_layers = tuple(args.text_encoder_out_layers)
+    if prompt_payload is not None:
+        fixed_prompt_embeds = prompt_payload["prompt_embeds"]
+        prompt_max_sequence_length = int(prompt_payload.get("max_sequence_length", args.max_sequence_length))
+        prompt_text_encoder_layers = tuple(prompt_payload.get("text_encoder_out_layers", args.text_encoder_out_layers))
+        fixed_prompt_text = str(prompt_payload.get("prompt") or "released fixed challenge prompt")
+        fixed_prompt_embeds = fixed_prompt_embeds.to(device=pipe._execution_device, dtype=dtype)
+        print(f"[info] loaded fixed prompt embedding from {args.prompt_embedding}")
     if args.disable_progress:
         pipe.set_progress_bar_config(disable=True)
     if args.guidance_scale != 4.0:
@@ -410,34 +468,43 @@ def main() -> int:
             continue
 
         source_image = Image.open(record["source"]).convert("RGB")
-        prompt = prompt_for_record(record, prompt_column=args.prompt_column, fallback=args.prompt)
+        prompt = fixed_prompt_text or prompt_for_record(record, prompt_column=args.prompt_column, fallback=args.prompt)
+        prompt_for_pipeline = None if fixed_prompt_embeds is not None else prompt
         if args.force_extract_every_step:
             image = generate_force_extract_every_step(
                 pipe,
                 image=source_image,
-                prompt=prompt,
+                prompt=prompt_for_pipeline,
+                prompt_embeds=fixed_prompt_embeds,
                 height=args.height,
                 width=args.width,
                 num_inference_steps=args.num_inference_steps,
-                max_sequence_length=args.max_sequence_length,
-                text_encoder_out_layers=tuple(args.text_encoder_out_layers),
+                max_sequence_length=prompt_max_sequence_length,
+                text_encoder_out_layers=prompt_text_encoder_layers,
                 generator=generator,
             )
         else:
             image = pipe(
                 image=source_image,
-                prompt=prompt,
+                prompt=prompt_for_pipeline,
+                prompt_embeds=fixed_prompt_embeds,
                 height=args.height,
                 width=args.width,
                 num_inference_steps=args.num_inference_steps,
-                max_sequence_length=args.max_sequence_length,
-                text_encoder_out_layers=tuple(args.text_encoder_out_layers),
+                max_sequence_length=prompt_max_sequence_length,
+                text_encoder_out_layers=prompt_text_encoder_layers,
                 generator=generator,
             ).images[0]
 
         if args.save_png_dir is not None:
             image.save(args.save_png_dir / f"{case_id}.png")
-        manifest_row = {"case_id": case_id, "output_mha": str(out_path), "source": record["source"], "prompt": prompt}
+        manifest_row = {
+            "case_id": case_id,
+            "output_mha": str(out_path),
+            "source": record["source"],
+            "prompt": prompt,
+            "prompt_embedding": str(args.prompt_embedding) if args.prompt_embedding else None,
+        }
         if args.decode_mode == "fixed_window":
             if window is None:
                 raise RuntimeError("fixed_window decode requires an intensity window")

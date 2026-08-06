@@ -12,6 +12,7 @@ from pathlib import Path
 import numpy as np
 import torch
 import torch.nn.functional as F
+import yaml
 from accelerate import Accelerator
 from accelerate.logging import get_logger
 from accelerate.utils import ProjectConfiguration, set_seed
@@ -37,15 +38,60 @@ from flux2_easycontrol.training_gradient_audit import TrainingGradientAudit
 logger = get_logger(__name__)
 
 
+def config_defaults(path: Path) -> dict[str, object]:
+    config = yaml.safe_load(path.read_text(encoding="utf-8"))
+    if not isinstance(config, dict):
+        raise ValueError(f"generator config is not a mapping: {path}")
+    model = config.get("model", {})
+    data = config.get("data", {})
+    training = config.get("training", {})
+    mapping: dict[str, object] = {
+        "pretrained_model": model.get("pretrained_model"),
+        "image_size": model.get("image_size"),
+        "rank": model.get("rank"),
+        "network_alpha": model.get("network_alpha"),
+        "lora_dropout": model.get("lora_dropout"),
+        "text_encoder_out_layers": model.get("text_encoder_out_layers"),
+        "train_jsonl": Path(data["train_jsonl"]) if data.get("train_jsonl") else None,
+        "prompt_column": data.get("prompt_column"),
+        "mask_column": data.get("mask_column"),
+        "seed": training.get("seed"),
+        "num_train_epochs": training.get("epochs"),
+        "learning_rate": training.get("learning_rate"),
+        "train_batch_size": training.get("train_batch_size_per_gpu"),
+        "gradient_accumulation_steps": training.get("gradient_accumulation_steps"),
+        "mixed_precision": training.get("mixed_precision"),
+        "gradient_checkpointing": training.get("gradient_checkpointing"),
+        "roi_loss_lambda": training.get("roi_loss_lambda"),
+        "roi_loss_normalize": training.get("roi_loss_normalize"),
+        "caption_dropout_prob": training.get("caption_dropout_probability"),
+        "lr_scheduler": training.get("scheduler"),
+        "lr_warmup_steps": training.get("warmup_steps"),
+        "train_mu_reference_steps": training.get("train_mu_reference_steps"),
+        "checkpointing_epochs": training.get("checkpointing_epochs"),
+        "checkpointing_start_steps": training.get("checkpointing_start_steps"),
+        "report_to": training.get("report_to"),
+    }
+    return {key: value for key, value in mapping.items() if value is not None}
+
+
 def parse_args() -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description="Train the FLUX.2 9B PEC reference-conditioning adapter on paired MAMA PNGs.")
+    pre_parser = argparse.ArgumentParser(add_help=False)
+    pre_parser.add_argument("--config", type=Path, default=None, help="YAML defaults; explicit CLI arguments take precedence.")
+    preliminary, _ = pre_parser.parse_known_args()
+    parser = argparse.ArgumentParser(
+        description="Train the FLUX.2 9B PEC reference-conditioning adapter on paired MAMA PNGs.",
+        parents=[pre_parser],
+    )
     parser.add_argument(
         "--pretrained-model",
         default="black-forest-labs/FLUX.2-klein-base-9B",
         help="Hugging Face model ID or local FLUX.2 [klein] Base 9B directory.",
     )
-    parser.add_argument("--train-jsonl", type=Path, required=True)
+    parser.add_argument("--train-jsonl", type=Path, default=None)
     parser.add_argument("--output-dir", type=Path, required=True)
+    parser.add_argument("--validate-only", action="store_true", help="Validate every record/image and exit before loading FLUX.2.")
+    parser.add_argument("--validate-images", action="store_true", help="Decode every input image during normal preflight, not only check paths.")
     parser.add_argument("--image-size", type=int, default=512)
     parser.add_argument("--prompt-column", default="caption")
     parser.add_argument("--mask-column", default="mask")
@@ -75,7 +121,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--lr-scheduler", default="constant_with_warmup")
     parser.add_argument("--lr-warmup-steps", type=int, default=100)
     parser.add_argument("--mixed-precision", choices=["no", "fp16", "bf16"], default="bf16")
-    parser.add_argument("--gradient-checkpointing", action="store_true")
+    parser.add_argument("--gradient-checkpointing", action=argparse.BooleanOptionalAction, default=False)
     parser.add_argument(
         "--gradient-audit-steps",
         type=int,
@@ -143,7 +189,43 @@ def parse_args() -> argparse.Namespace:
                         help="Component weight for optional tumor gradient-energy matching.")
     parser.add_argument("--roi-stat-delta-min", type=float, default=0.5,
                         help="Minimum denominator for normalized ROI-stat scalar residuals.")
-    return parser.parse_args()
+    if preliminary.config is not None:
+        parser.set_defaults(**config_defaults(preliminary.config))
+    args = parser.parse_args()
+    if args.train_jsonl is None:
+        parser.error("--train-jsonl is required unless provided by --config")
+    return args
+
+
+def validate_training_dataset(dataset: MamaEasyControlJsonlDataset, args: argparse.Namespace, *, decode_all: bool) -> dict[str, int]:
+    missing: list[str] = []
+    mask_required = args.roi_loss_lambda > 0
+    contra_required = args.roi_stat_loss_lambda > 0 and normalize_optional_column(args.contra_mask_column) is not None
+    for index, record in enumerate(dataset.records):
+        case_id = str(record.get("case_id", index))
+        for key in ("source", "target"):
+            value = record.get(key)
+            if not value or not Path(value).is_file():
+                missing.append(f"{case_id}: {key}={value}")
+        prompt = record.get(args.prompt_column)
+        if not isinstance(prompt, str) or not prompt.strip():
+            missing.append(f"{case_id}: prompt column {args.prompt_column!r} is empty")
+        if mask_required:
+            value = record.get(args.mask_column)
+            if not value or not Path(value).is_file():
+                missing.append(f"{case_id}: required ROI mask {args.mask_column}={value}")
+        if contra_required:
+            value = record.get(args.contra_mask_column)
+            if not value or not Path(value).is_file():
+                missing.append(f"{case_id}: required contralateral mask {args.contra_mask_column}={value}")
+    if missing:
+        preview = "\n".join(missing[:20])
+        suffix = f"\n... and {len(missing) - 20} more" if len(missing) > 20 else ""
+        raise FileNotFoundError(f"training data validation failed:\n{preview}{suffix}")
+    if decode_all:
+        for index in range(len(dataset)):
+            dataset[index]
+    return {"records": len(dataset), "decoded": len(dataset) if decode_all else 0}
 
 
 def dtype_from_accelerator(accelerator: Accelerator) -> torch.dtype:
@@ -283,6 +365,19 @@ def write_training_state(
 def main() -> int:
     args = parse_args()
     args.output_dir.mkdir(parents=True, exist_ok=True)
+    dataset = MamaEasyControlJsonlDataset(
+        args.train_jsonl,
+        image_size=args.image_size,
+        prompt_column=args.prompt_column,
+        mask_column=normalize_optional_column(args.mask_column),
+        contra_mask_column=normalize_optional_column(args.contra_mask_column),
+        caption_dropout_prob=args.caption_dropout_prob,
+        limit=args.limit,
+    )
+    validation = validate_training_dataset(dataset, args, decode_all=args.validate_only or args.validate_images)
+    print(f"[preflight] validated {validation['records']} records; decoded={validation['decoded']}")
+    if args.validate_only:
+        return 0
     logging_dir = args.output_dir / "logs"
     project_config = ProjectConfiguration(project_dir=str(args.output_dir), logging_dir=str(logging_dir))
     accelerator = Accelerator(
@@ -334,15 +429,6 @@ def main() -> int:
     pipe.text_encoder.eval()
     pipe.transformer.train()
 
-    dataset = MamaEasyControlJsonlDataset(
-        args.train_jsonl,
-        image_size=args.image_size,
-        prompt_column=args.prompt_column,
-        mask_column=normalize_optional_column(args.mask_column),
-        contra_mask_column=normalize_optional_column(args.contra_mask_column),
-        caption_dropout_prob=args.caption_dropout_prob,
-        limit=args.limit,
-    )
     dataloader = DataLoader(
         dataset,
         batch_size=args.train_batch_size,

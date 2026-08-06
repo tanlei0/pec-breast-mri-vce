@@ -161,7 +161,23 @@ No patient images or FLUX.2 base-model weights are redistributed here.
 
 ### 3. Train the endpoint predictor
 
+Build the public Yunnan slice manifest and the exact 70:30 predictor mixture
+first (see [`docs/DATA.md`](docs/DATA.md) for the required source paths):
+
 ```bash
+python scripts/build_yunnan_predictor_dataset.py \
+  --yunnan-root /path/to/Yunnan100_MAMA_like \
+  --stats-file external/mama-synth/src/preprocessing/training_pre_stats.json \
+  --out-dir data/processed/predictor/yunnan
+
+python scripts/build_predictor_manifests.py \
+  --mama-jsonl external/mama-synth/outputs/easycontrol_mama/cdbslice/E02_cdbslice_peak_adj01/train.jsonl \
+  --mama-root /path/to/MAMA-MIA \
+  --stats-file external/mama-synth/src/preprocessing/training_pre_stats.json \
+  --yunnan-jsonl data/processed/predictor/yunnan/yunnan_all_multislice.jsonl \
+  --out-dir data/processed/predictor \
+  --strict-paper-counts
+
 python scripts/build_predictor_cache.py --config configs/pec_predictor.yaml
 python scripts/train_predictor.py --config configs/pec_predictor.yaml
 python scripts/evaluate_predictor.py --config configs/pec_predictor.yaml
@@ -170,17 +186,25 @@ python scripts/evaluate_predictor.py --config configs/pec_predictor.yaml
 ### 4. Train the VCE generator
 
 ```bash
-NUM_PROCESSES=8 PER_GPU_BATCH=4 bash recipes/train_generator.sh
+NUM_PROCESSES=6 PER_GPU_BATCH=6 bash recipes/train_generator.sh
 ```
 
-Adjust the per-GPU batch size to available memory. The paper used a global
-batch size of 36 for PEC; the configuration records the optimizer and epoch
-budget.
+This is the archived challenge configuration: six processes, six samples per
+GPU, and a global batch size of 36. Before loading the 9B backbone, validate all
+JSONL records and images with:
+
+```bash
+python scripts/train_generator.py \
+  --config configs/generator_pec.yaml \
+  --output-dir outputs/generator_preflight \
+  --validate-only
+```
 
 ### 5. Run inference
 
-After downloading the released challenge artifacts from
-[Hugging Face](https://huggingface.co/QinLei086/pec-breast-mri-vce):
+After reconstructing `data/processed/mama100/source.jsonl`, the recipe downloads
+the released artifacts, predicts endpoints, encodes PEC source PNGs, loads the
+fixed challenge prompt embedding, and runs FLUX.2:
 
 ```bash
 bash recipes/infer_mama100.sh
@@ -220,6 +244,7 @@ BF16/FP8 preparation scripts remain in this repository.
 | [`scripts/`](scripts/) | Data preparation, training, inference, evaluation, and conversion |
 | [`splits/`](splits/) | Public case-ID manifests without patient images |
 | [`src/`](src/) | PEC predictor and FLUX.2 reference-conditioning implementation |
+| [`requirements-repro.txt`](requirements-repro.txt) | Recorded critical package versions |
 
 ## 🩺 Intended use
 

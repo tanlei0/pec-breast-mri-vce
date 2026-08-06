@@ -19,7 +19,7 @@ SRC = ROOT / "src"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
-from pec_predictor.io import finite_values, load_config, read_jsonl, read_mha, write_json  # noqa: E402
+from pec_predictor.io import finite_values, load_config, read_jsonl, read_mha, resolve_normalization, write_json  # noqa: E402
 from pec_predictor.model import build_model  # noqa: E402
 from pec_predictor.tokenization import compute_targets, tokenize_pre_image  # noqa: E402
 
@@ -32,6 +32,7 @@ class PECJsonlDataset(Dataset):
         config: dict[str, Any],
         value_mean: np.ndarray,
         value_std: np.ndarray,
+        use_targets: bool = True,
     ) -> None:
         self.rows: list[dict[str, Any]] = []
         data_cfg = config["data"]
@@ -51,7 +52,7 @@ class PECJsonlDataset(Dataset):
             labels_log = None
             target_highs = None
             target_ranges = None
-            if record.get(target_col):
+            if use_targets and record.get(target_col):
                 target, _ = read_mha(record[target_col])
                 labels_log, target_highs, target_ranges, pre_min_from_target = compute_targets(pre, target, config)
                 pre_min = float(pre_min_from_target)
@@ -92,11 +93,22 @@ def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Predict PEC high bounds for an arbitrary JSONL with a trained predictor.")
     parser.add_argument("--config", type=Path, required=True)
     parser.add_argument("--checkpoint", type=Path, required=True)
+    parser.add_argument(
+        "--normalization",
+        type=Path,
+        default=None,
+        help="Optional normalization.json. Defaults to a checkpoint sibling, checkpoint metadata, then config cache.",
+    )
     parser.add_argument("--metadata-jsonl", type=Path, required=True)
     parser.add_argument("--out-dir", type=Path, required=True)
     parser.add_argument("--batch-size", type=int, default=256)
     parser.add_argument("--device", default=None)
     parser.add_argument("--limit", type=int, default=None)
+    parser.add_argument(
+        "--source-only",
+        action="store_true",
+        help="Ignore target paths even if the input JSONL contains them; use this for deployment inference.",
+    )
     return parser.parse_args()
 
 
@@ -106,14 +118,6 @@ def resolve_device(config: dict[str, Any], override: str | None) -> torch.device
         print("[warn] CUDA unavailable; using CPU")
         wanted = "cpu"
     return torch.device(wanted)
-
-
-def load_normalization(cache_dir: Path) -> dict[str, np.ndarray]:
-    data = json.loads((cache_dir / "normalization.json").read_text(encoding="utf-8"))
-    return {
-        "value_mean": np.asarray(data["value_mean"], dtype=np.float32),
-        "value_std": np.asarray(data["value_std"], dtype=np.float32),
-    }
 
 
 def collate(batch: list[dict[str, Any]]) -> dict[str, Any]:
@@ -276,12 +280,19 @@ def main() -> int:
     if args.limit is not None:
         records = records[: args.limit]
 
-    norm = load_normalization(Path(config["data"]["cache_dir"]))
+    ckpt = torch.load(checkpoint, map_location="cpu", weights_only=False)
+    norm, normalization_source = resolve_normalization(
+        config=config,
+        checkpoint_path=checkpoint,
+        checkpoint=ckpt,
+        explicit_path=args.normalization,
+    )
     dataset = PECJsonlDataset(
         records,
         config=config,
         value_mean=norm["value_mean"],
         value_std=norm["value_std"],
+        use_targets=not args.source_only,
     )
     loader = DataLoader(
         dataset,
@@ -294,7 +305,6 @@ def main() -> int:
 
     device = resolve_device(config, args.device)
     model = build_model(config).to(device)
-    ckpt = torch.load(checkpoint, map_location=device, weights_only=False)
     model.load_state_dict(ckpt["model"])
 
     target_names = list(config["target"]["names"])
@@ -309,6 +319,8 @@ def main() -> int:
         "metadata_jsonl": str(args.metadata_jsonl.resolve()),
         "records": len(rows),
         "checkpoint_epoch": int(ckpt.get("epoch", -1)),
+        "normalization": normalization_source,
+        "source_only": bool(args.source_only),
     }
     if "gt_high" in arrays:
         metrics["targets"] = {}

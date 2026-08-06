@@ -9,6 +9,10 @@ description = "Predictive Enhancement Calibration for latent breast MRI virtual 
 readme = "README.md"
 requires-python = ">=3.10"
 license = {text = "Apache-2.0"}
+authors = [
+  {name = "Qin Lei", email = "qinlei@hospital.cqmu.edu.cn"},
+  {name = "Hao Wu"},
+]
 dependencies = [
   "accelerate>=1.10",
   "diffusers>=0.39.0.dev0",
@@ -19,13 +23,20 @@ dependencies = [
   "SimpleITK>=2.4",
   "torch>=2.6",
   "torchvision>=0.21",
+  "transformers>=5.9,<5.10",
+  "tensorboard>=2.18,<3",
   "tqdm>=4.66",
 ]
 
 [project.optional-dependencies]
-data = ["nibabel>=5.3"]
+data = ["nibabel>=5.3", "scikit-image>=0.24"]
 fp8 = ["torchao>=0.14"]
 dev = ["pytest>=8", "ruff>=0.11"]
+
+[project.urls]
+Paper = "https://arxiv.org/abs/2608.03612"
+Repository = "https://github.com/tanlei0/pec-breast-mri-vce"
+Models = "https://huggingface.co/QinLei086/pec-breast-mri-vce"
 
 [tool.setuptools.packages.find]
 where = ["src"]

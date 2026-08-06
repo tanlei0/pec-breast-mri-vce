@@ -1,0 +1,16 @@
+# Recorded critical environment for the paper/challenge implementation.
+# The FLUX.2-capable Diffusers commit is intentionally installed from Git.
+torch==2.10.0
+torchvision==0.25.0
+accelerate==1.13.0
+git+https://github.com/huggingface/diffusers.git@ed0711878cfed79aba2e4cf0712b2fcd8bead577
+transformers==5.9.0
+tensorboard==2.20.0
+numpy==2.4.6
+Pillow==12.2.0
+PyYAML==6.0.3
+safetensors==0.8.0rc1
+SimpleITK==2.5.5
+tqdm==4.67.3
+nibabel==5.4.2
+scikit-image==0.26.0

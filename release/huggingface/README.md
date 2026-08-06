@@ -110,6 +110,18 @@ to combine these artifacts with the official base model. Standard research
 inference uses BF16. The challenge's FP8 base transformer can be reconstructed
 locally from the licensed base weights; it is not redistributed.
 
+Once `data/processed/mama100/source.jsonl` has been reconstructed, the public
+recipe runs endpoint prediction, PEC source encoding, the released fixed prompt
+embedding, LoRA inference, and shared-coordinate decoding end to end:
+
+```bash
+bash recipes/infer_mama100.sh
+```
+
+Use `PREPARE_ONLY=1` to verify endpoint prediction and source encoding without
+loading FLUX.2 9B. The recipe explicitly ignores target paths during endpoint
+prediction and strips target/mask fields from its inference manifest.
+
 ## Training and evaluation
 
 - Training data: tumour-positive DUKE and ISPY2 slices prepared through the
