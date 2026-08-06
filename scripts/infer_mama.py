@@ -346,12 +346,38 @@ def main() -> int:
             raise KeyError(f"{case_id}: predicted PEC decode requires pec_pred_high or --pec-predictions-csv")
         if args.prompt_embedding is None:
             prompt_for_record(record, prompt_column=args.prompt_column, fallback=args.prompt)
+        with Image.open(record["source"]) as source_image:
+            source_image.load()
+            expected_canvas = tuple(int(value) for value in record.get("canvas_shape", [args.height, args.width]))
+            if source_image.size != (expected_canvas[1], expected_canvas[0]):
+                raise ValueError(
+                    f"{case_id}: source PNG size {source_image.size} != canvas "
+                    f"{(expected_canvas[1], expected_canvas[0])}"
+                )
+        input_array = read_mha_array(record["input_mha"])
+        finite_values(input_array)
+        if record.get("original_shape") is not None:
+            expected_shape = tuple(int(value) for value in record["original_shape"])
+            if tuple(input_array.shape) != expected_shape:
+                raise ValueError(
+                    f"{case_id}: input MHA shape {input_array.shape} != original_shape {expected_shape}"
+                )
     window = load_window(args.dataset_dir) if args.decode_mode == "fixed_window" else None
     pec_highs = load_pec_highs(args.pec_predictions_csv, args.pec_target_name) if args.pec_predictions_csv else None
     if args.decode_mode == "pec_q99p99_pred" and pec_highs is not None:
         missing_highs = sorted(str(record["case_id"]) for record in records if str(record["case_id"]) not in pec_highs and record.get("pec_pred_high") is None)
         if missing_highs:
             raise KeyError(f"missing PEC highs for {missing_highs[:20]}")
+    if args.decode_mode != "fixed_window":
+        for record in records:
+            case_id = str(record["case_id"])
+            low, high = resolve_dynamic_decode_bounds(
+                record,
+                decode_mode=args.decode_mode,
+                pec_highs=pec_highs,
+            )
+            if not np.isfinite(low) or not np.isfinite(high) or high <= low:
+                raise ValueError(f"{case_id}: invalid PEC bounds low={low}, high={high}")
     prompt_payload = load_fixed_prompt_payload(args.prompt_embedding)
     if args.lora_dir is not None:
         lora_path = args.lora_dir / args.lora_weight_name

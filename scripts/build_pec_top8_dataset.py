@@ -27,9 +27,9 @@ DEFAULT_PROMPT = (
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description=(
-            "Build an axial-only, high-ROI E02-lite PEC-v3 shared-high EasyControl dataset. "
-            "Records are selected from the existing E02 CDBSlice JSONL, but source/target "
-            "PNGs are rebuilt from original 3-D NIfTI volumes using the PEC-v3 shared-high contract."
+            "Build the axial, high-ROI PEC-v3 shared-high EasyControl dataset. "
+            "Records are selected from the public MAMA slice manifest, while source, target, "
+            "and mask PNGs are rebuilt from original 3-D NIfTI volumes using the PEC-v3 contract."
         )
     )
     parser.add_argument("--source-jsonl", type=Path, required=True)
@@ -45,6 +45,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--seed", type=int, default=20260627)
     parser.add_argument("--prompt", default=DEFAULT_PROMPT)
     parser.add_argument("--overwrite", action="store_true")
+    parser.add_argument("--strict-paper-counts", action="store_true")
     return parser.parse_args()
 
 
@@ -78,6 +79,17 @@ def write_jsonl(path: Path, rows: list[dict[str, Any]]) -> None:
 def load_nifti(path: Path) -> tuple[np.ndarray, Any]:
     img = nib.load(str(path))
     return np.asanyarray(img.dataobj).astype(np.float32), img
+
+
+def validate_geometry(reference: Any, other: Any, label: str) -> None:
+    if tuple(reference.shape) != tuple(other.shape):
+        raise ValueError(f"{label}: shape mismatch {reference.shape} != {other.shape}")
+    if not np.allclose(reference.affine, other.affine, rtol=1e-5, atol=1e-4):
+        raise ValueError(f"{label}: affine mismatch")
+    if not np.allclose(
+        reference.header.get_zooms()[:3], other.header.get_zooms()[:3], rtol=1e-5, atol=1e-5
+    ):
+        raise ValueError(f"{label}: voxel-spacing mismatch")
 
 
 def zscore(array: np.ndarray, mean: float, std: float) -> np.ndarray:
@@ -173,14 +185,17 @@ def process_patient_task(payload: tuple[str, list[dict[str, Any]], dict[str, Any
     phases = phase_paths(patient_dir, pid)
     if 0 not in phases:
         return [], [], [f"{pid}: missing pre phase 0"]
-    pre_vol, _ = load_nifti(phases[0])
-    target_cache: dict[int, np.ndarray] = {}
+    pre_vol, pre_image = load_nifti(phases[0])
+    mask_vol, mask_image = load_nifti(mama_root / "segmentations" / "expert" / f"{pid}.nii.gz")
+    validate_geometry(pre_image, mask_image, f"{pid} pre/segmentation")
+    target_cache: dict[int, tuple[np.ndarray, Any]] = {}
 
     new_rows: list[dict[str, Any]] = []
     stat_rows: list[dict[str, Any]] = []
     errors: list[str] = []
     source_dir = out_dir / "cond_png"
     target_dir = out_dir / "target_png"
+    mask_dir = out_dir / "mask_png"
 
     for row in rows:
         case_id = str(row["case_id"])
@@ -189,11 +204,13 @@ def process_patient_task(payload: tuple[str, list[dict[str, Any]], dict[str, Any
             if peak_phase not in phases:
                 raise FileNotFoundError(f"missing target phase {peak_phase}")
             if peak_phase not in target_cache:
-                target_cache[peak_phase], _ = load_nifti(phases[peak_phase])
+                target_cache[peak_phase] = load_nifti(phases[peak_phase])
+                validate_geometry(pre_image, target_cache[peak_phase][1], f"{pid} pre/peak")
             axis = int(row.get("slice_axis", 2))
             slice_index = int(row["slice_index"])
             pre = zscore(extract_rotated(pre_vol, slice_index, axis), mean, std)
-            target = zscore(extract_rotated(target_cache[peak_phase], slice_index, axis), mean, std)
+            target = zscore(extract_rotated(target_cache[peak_phase][0], slice_index, axis), mean, std)
+            mask = (extract_rotated(mask_vol, slice_index, axis) > 0).astype(np.float32)
 
             canvas_shape = tuple(int(x) for x in row.get("canvas_shape", [512, 512]))
             crop_box = row["crop_box"]
@@ -206,13 +223,22 @@ def process_patient_task(payload: tuple[str, list[dict[str, Any]], dict[str, Any
             target_q99p99 = float(np.percentile(target_values, 99.99))
             pre_canvas = center_pad_with_crop(pre, canvas_shape, crop_box, pre_min)
             target_canvas = center_pad_with_crop(target, canvas_shape, crop_box, pre_min)
+            mask_canvas = center_pad_with_crop(mask, canvas_shape, crop_box, 0.0)
+            observed_mask_area = int(np.count_nonzero(mask))
+            expected_mask_area = int(row.get("mask_area", observed_mask_area))
+            if observed_mask_area != expected_mask_area:
+                raise ValueError(
+                    f"mask area {observed_mask_area} != manifest value {expected_mask_area}"
+                )
             source_png, source_info = encode_uint8_rgb(pre_canvas, pre_min, target_q99p99, gamma)
             target_png, target_info = encode_uint8_rgb(target_canvas, pre_min, target_q99p99, gamma)
 
             source_path = source_dir / f"{case_id}.png"
             target_path = target_dir / f"{case_id}.png"
+            mask_path = mask_dir / f"{case_id}.png"
             Image.fromarray(source_png, mode="RGB").save(source_path)
             Image.fromarray(target_png, mode="RGB").save(target_path)
+            Image.fromarray((mask_canvas > 0).astype(np.uint8) * 255, mode="L").save(mask_path)
 
             source_encoding = {
                 "encoding": "pec_v3_pre_min_target_q99p99_gamma_uint8_rgb",
@@ -237,6 +263,7 @@ def process_patient_task(payload: tuple[str, list[dict[str, Any]], dict[str, Any
                 {
                     "source": str(source_path),
                     "target": str(target_path),
+                    "mask": str(mask_path),
                     "caption": prompt,
                     "center": patient_center(pid),
                     "pre_min": pre_min,
@@ -252,7 +279,7 @@ def process_patient_task(payload: tuple[str, list[dict[str, Any]], dict[str, Any
                         "target": "pre_min_to_target_q99p99",
                         "gamma": gamma,
                     },
-                    "source_e02_jsonl": cfg["source_jsonl"],
+                    "source_slice_jsonl": cfg["source_jsonl"],
                     "selection_policy": {
                         "centers": cfg["centers"],
                         "top_k_tumor_slices_per_patient": cfg["top_k"],
@@ -317,7 +344,7 @@ def write_csv(path: Path, rows: list[dict[str, Any]]) -> None:
 def render_audit(summary: dict[str, Any]) -> str:
     q = summary["mask_area_quantiles"]
     lines = [
-        "# E02-lite Axial Top8 PEC-v3 Shared-High Dataset Audit",
+        "# Axial Top-Eight PEC-v3 Shared-High Dataset Audit",
         "",
         f"- Created: `{summary['created_at']}`",
         f"- Source JSONL: `{summary['source_jsonl']}`",
@@ -355,9 +382,8 @@ def render_audit(summary: dict[str, Any]) -> str:
             "",
             "## Interpretation",
             "",
-            "This dataset deliberately prioritizes competition-relevant axial, tumor-rich slices. "
-            "It is not intended as a research-balanced cohort. The audit should be compared with "
-            "the previous E02 and runA audits before interpreting downstream model quality.",
+            "This dataset deliberately prioritizes challenge-relevant axial, tumour-rich slices. "
+            "It is not intended as a research-balanced cohort.",
             "",
         ]
     )
@@ -373,6 +399,7 @@ def main() -> int:
     args.out_dir.mkdir(parents=True, exist_ok=True)
     (args.out_dir / "cond_png").mkdir(parents=True, exist_ok=True)
     (args.out_dir / "target_png").mkdir(parents=True, exist_ok=True)
+    (args.out_dir / "mask_png").mkdir(parents=True, exist_ok=True)
 
     centers = {item.strip() for item in args.centers.split(",") if item.strip()}
     stats = json.loads(args.stats_file.read_text(encoding="utf-8"))
@@ -465,6 +492,13 @@ def main() -> int:
         "errors": len(errors),
         "normalization_stats": stats,
     }
+    paper_counts = (len(new_rows), len(per_patient_counts))
+    expected_counts = (9447, 1184)
+    if paper_counts != expected_counts:
+        message = f"paper-count mismatch: observed={paper_counts}, expected={expected_counts}"
+        if args.strict_paper_counts:
+            raise ValueError(message)
+        print(f"[warn] {message}")
     (args.out_dir / "dataset_audit.json").write_text(json.dumps(summary, indent=2, ensure_ascii=False), encoding="utf-8")
     (args.out_dir / "dataset_audit.md").write_text(render_audit(summary), encoding="utf-8")
 

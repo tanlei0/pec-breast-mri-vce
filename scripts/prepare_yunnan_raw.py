@@ -68,7 +68,13 @@ def member_inventory(zf: zipfile.ZipFile) -> dict[str, str]:
     for member in zf.namelist():
         if member.endswith("/"):
             continue
-        output.setdefault(Path(member).name, member)
+        basename = Path(member).name
+        if basename in output:
+            raise ValueError(
+                f"{zf.filename}: duplicate archive basename {basename!r}: "
+                f"{output[basename]!r} and {member!r}"
+            )
+        output[basename] = member
     missing = sorted(REQUIRED_MEMBERS - output.keys())
     if missing:
         raise FileNotFoundError(f"{zf.filename}: missing archive members {missing}")
@@ -107,11 +113,31 @@ def mask_bbox(mask: np.ndarray) -> dict[str, int] | None:
     }
 
 
+def validate_geometry(
+    reference: nib.spatialimages.SpatialImage,
+    other: nib.spatialimages.SpatialImage,
+    label: str,
+) -> None:
+    if tuple(reference.shape) != tuple(other.shape):
+        raise ValueError(f"{label}: shape mismatch {reference.shape} != {other.shape}")
+    if not np.allclose(reference.affine, other.affine, rtol=1e-5, atol=1e-4):
+        raise ValueError(f"{label}: affine mismatch")
+    if not np.allclose(
+        reference.header.get_zooms()[:3], other.header.get_zooms()[:3], rtol=1e-5, atol=1e-5
+    ):
+        raise ValueError(f"{label}: voxel-spacing mismatch")
+
+
 def inspect_case(patient_id: str, output_dir: Path, source_zip: Path) -> dict[str, Any]:
     segmentation_path = output_dir / "segmentations" / "expert" / f"{patient_id}.nii.gz"
     image_dir = output_dir / "images" / patient_id
     segmentation_image = nib.load(str(segmentation_path))
     segmentation = segmentation_image.get_fdata(dtype=np.float32) > 0
+    breast_mask_image = nib.load(str(output_dir / "breast_masks" / f"{patient_id}.nii.gz"))
+    validate_geometry(segmentation_image, breast_mask_image, f"{patient_id} GT/breast mask")
+    breast_mask = breast_mask_image.get_fdata(dtype=np.float32) > 0
+    if not breast_mask.any():
+        raise ValueError(f"{patient_id}: breast mask is empty")
     spacing = tuple(float(value) for value in segmentation_image.header.get_zooms()[:3])
     slice_axis = determine_slice_axis(tuple(segmentation.shape), spacing)
     reduction_axes = tuple(axis for axis in range(3) if axis != slice_axis)
@@ -121,9 +147,8 @@ def inspect_case(patient_id: str, output_dir: Path, source_zip: Path) -> dict[st
     phase_shapes: dict[int, list[int]] = {}
     for phase in range(6):
         image = nib.load(str(image_dir / f"{patient_id}_{phase:04d}.nii.gz"))
+        validate_geometry(segmentation_image, image, f"{patient_id} phase {phase}/GT")
         array = image.get_fdata(dtype=np.float32)
-        if array.shape != segmentation.shape:
-            raise ValueError(f"{patient_id}: phase {phase} shape {array.shape} != GT {segmentation.shape}")
         phase_shapes[phase] = list(map(int, array.shape))
         values = array[segmentation]
         phase_means[phase] = float(np.mean(values)) if values.size else float("nan")
@@ -271,6 +296,8 @@ def main() -> int:
         raise FileNotFoundError(args.phase_mapping)
     if args.limit is not None and not 1 <= args.limit <= 100:
         raise ValueError("--limit must be between 1 and 100")
+    if args.overwrite and args.no_extract:
+        raise ValueError("--overwrite and --no-extract are mutually exclusive")
 
     if args.output_dir.exists() and any(args.output_dir.iterdir()):
         if args.overwrite:

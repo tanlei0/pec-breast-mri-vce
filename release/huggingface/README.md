@@ -110,9 +110,10 @@ to combine these artifacts with the official base model. Standard research
 inference uses BF16. The challenge's FP8 base transformer can be reconstructed
 locally from the licensed base weights; it is not redistributed.
 
-Once `data/processed/mama100/source.jsonl` has been reconstructed, the public
-recipe runs endpoint prediction, PEC source encoding, the released fixed prompt
-embedding, LoRA inference, and shared-coordinate decoding end to end:
+Once `data/processed/mama_source/mama100/source.jsonl` has been reconstructed
+directly from public MAMA-MIA with `scripts/build_mama_slice_manifest.py`, the
+public recipe runs endpoint prediction, PEC source encoding, the released fixed
+prompt embedding, LoRA inference, and shared-coordinate decoding end to end:
 
 ```bash
 bash recipes/infer_mama100.sh

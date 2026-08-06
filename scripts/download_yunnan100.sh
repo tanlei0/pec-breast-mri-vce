@@ -25,6 +25,15 @@ fi
 OUT_DIR="${1:-data/raw/yunnan100_zips}"
 BASE_URL="https://zenodo.org/records/8068383/files"
 
+command -v unzip >/dev/null 2>&1 || {
+  echo "Missing required command: unzip. Install it and rerun this script." >&2
+  exit 1
+}
+if ! command -v aria2c >/dev/null 2>&1 && ! command -v curl >/dev/null 2>&1; then
+  echo "Missing downloader: install aria2c (recommended) or curl, then rerun." >&2
+  exit 1
+fi
+
 mkdir -p "${OUT_DIR}"
 
 for case_number in $(seq 1 100); do

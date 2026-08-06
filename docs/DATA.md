@@ -3,6 +3,10 @@
 Medical images are not stored in this repository. Reproduction starts from the
 official MAMA-MIA release and the official MAMA-SYNTH preprocessing code.
 
+The shell download helper requires Bash, `unzip`, and either `aria2c`
+(recommended) or `curl`. The Python builders use the packages installed by
+`environment.yml`, including NiBabel and SimpleITK.
+
 ## 1. Obtain the data
 
 1. Request/download MAMA-MIA from its official Synapse page.
@@ -76,41 +80,78 @@ tumour annotation. No Yunnan images or masks are redistributed by this
 repository. Keep roughly 100 GB free if retaining both the archives and the
 converted tree.
 
-## 2. Construct the top-eight training set
+## 2. Reconstruct the public MAMA slice sources
+
+Build the two MAMA inputs used throughout this repository directly from the
+public MAMA-MIA volumes:
+
+```bash
+python scripts/build_mama_slice_manifest.py \
+  --mama-root /path/to/MAMA-MIA \
+  --stats-file external/mama-synth/src/preprocessing/training_pre_stats.json \
+  --phase-report external/mama-synth/outputs/gan_baseline/preprocessed/report.csv \
+  --out-dir data/processed/mama_source \
+  --strict-paper-counts
+```
+
+The optional `--phase-report` is the `report.csv` produced by the pinned
+official preprocessing in step 1. It avoids rereading every DCE phase while the
+builder independently verifies case identity, peak-phase availability,
+largest-lesion slice, shape, affine, and voxel spacing. Omit this option to
+recompute the official peak phase directly from the raw volumes: the first
+phase with the greatest mean intensity inside the full three-dimensional
+tumour annotation is selected.
+
+This command writes:
+
+```text
+data/processed/mama_source/
+├── train.jsonl                 # 41,258 path-independent slice records
+├── build_summary.json
+└── mama100/
+    ├── source.jsonl            # fixed 100-case order
+    └── mha/{input,ground_truth,mask}/
+```
+
+The fixed MAMA100 IDs are read from `splits/mama100.json`; all other patients
+form the 1,406-patient training pool. The training manifest contains every
+tumour-positive slice and `ceil(10%)` nearest non-tumour slices within ten
+slices of the tumour span. Generated files remain local and must not be
+committed.
+
+## 3. Construct the top-eight generator training set
 
 PEC training uses DUKE and ISPY2 tumour-positive axial slices. For each patient,
 slices are ranked by tumour-mask area and at most eight are retained. The final
 training manifest contains 9,447 slices from 1,184 patients.
 
-Run the released builder against the official preprocessed slice manifest:
+Run the released builder against the reconstructed public slice manifest:
 
 ```bash
 python scripts/build_pec_top8_dataset.py \
-  --source-jsonl external/mama-synth/outputs/easycontrol_mama/cdbslice/E02_cdbslice_peak_adj01/train.jsonl \
+  --source-jsonl data/processed/mama_source/train.jsonl \
   --mama-root /path/to/MAMA-MIA \
   --stats-file external/mama-synth/src/preprocessing/training_pre_stats.json \
   --out-dir data/processed/pec_top8 \
-  --top-k 8
+  --top-k 8 \
+  --strict-paper-counts
 ```
 
-The output is a JSONL manifest plus 512×512 calibrated PNGs. Paths in JSONL are
-local and must not be committed.
+The output is a JSONL manifest plus regenerated 512×512 calibrated source,
+target, and tumour-mask PNGs. It does not depend on archived PNG paths. Paths
+in JSONL are local and must not be committed.
 
-## 3. Reconstruct MAMA100
+## 4. Reconstruct MAMA100
 
-`splits/mama100.json` records the 100 case identifiers and their order. Filter
-the official validation JSONL without copying any patient data:
-
-```bash
-python scripts/select_mama100.py \
-  --source-jsonl external/mama-synth/outputs/easycontrol_mama/direct/E01_LONG_ROI/val.jsonl \
-  --output data/processed/mama100/source.jsonl
-```
+`splits/mama100.json` records the 100 case identifiers and their order. The
+builder in step 2 directly creates standardized pre-contrast, peak, and mask
+MHA slices plus `data/processed/mama_source/mama100/source.jsonl` from raw
+MAMA-MIA. No internal validation JSONL is required.
 
 MAMA87 is a historical axial-only subset of MAMA100; the paper's principal
 tables use all 100 cases.
 
-## 4. Reconstruct the PEC predictor split
+## 5. Reconstruct the PEC predictor split
 
 The endpoint predictor uses source-only statistics from the public MAMA-MIA and
 [Yunnan breast DCE-MRI](https://doi.org/10.5281/zenodo.8068383) datasets. The
@@ -146,13 +187,13 @@ python scripts/build_yunnan_predictor_dataset.py \
   --strict-paper-counts
 ```
 
-Then compact the official MAMA training manifest to 8+2 slices per patient,
+Then compact the reconstructed MAMA training manifest to 8+2 slices per patient,
 apply the fixed Yunnan split, and patient-balanced oversample Yunnan train80 to
 the exact record-level 70:30 mixture:
 
 ```bash
 python scripts/build_predictor_manifests.py \
-  --mama-jsonl external/mama-synth/outputs/easycontrol_mama/cdbslice/E02_cdbslice_peak_adj01/train.jsonl \
+  --mama-jsonl data/processed/mama_source/train.jsonl \
   --mama-root /path/to/MAMA-MIA \
   --stats-file external/mama-synth/src/preprocessing/training_pre_stats.json \
   --yunnan-jsonl data/processed/predictor/yunnan/yunnan_all_multislice.jsonl \
@@ -163,15 +204,15 @@ python scripts/build_predictor_manifests.py \
 
 The strict count contract is MAMA `13,899`, Yunnan train80 base `798`, Yunnan
 oversampled `5,957`, Yunnan validation `199`, and combined training `19,856`.
-The builder materializes standardized MAMA `input_mha` and `target_mha` slices
-from the original NIfTI volumes because the official challenge JSONL contains
-only PNG paths. The Yunnan builder already emits those fields. No images are
-copied into the repository.
+The builder materializes standardized MAMA `input_mha`, `target_mha`, and mask
+slices from the original NIfTI volumes. The Yunnan builder already emits those
+fields. No images are copied into the repository.
 
-## 5. Prepare source-only MAMA100 inference
+## 6. Prepare source-only MAMA100 inference
 
-The MAMA100 selector writes `data/processed/mama100/source.jsonl`. The inference
-recipe performs the remaining three stages automatically:
+The MAMA builder writes
+`data/processed/mama_source/mama100/source.jsonl`. The inference recipe performs
+the remaining three stages automatically:
 
 1. run the released PEC predictor and write `pec/predictor/predictions.csv`;
 2. encode source MHA slices with the predicted shared coordinate and write
@@ -191,7 +232,7 @@ PREPARE_ONLY=1 bash recipes/infer_mama100.sh
 This preparation-only mode requires the three PEC predictor artifacts, but not
 the generator LoRA or fixed prompt embedding.
 
-## 6. JSONL contract
+## 7. JSONL contract
 
 Generator training expects `source`, `target`, `caption`, `mask`, and
 `case_id`. Source-only inference requires `input_mha` and uses `target_mha`

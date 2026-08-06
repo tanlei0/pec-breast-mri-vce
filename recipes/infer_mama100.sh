@@ -4,7 +4,7 @@ set -euo pipefail
 BASE_MODEL="${BASE_MODEL:-black-forest-labs/FLUX.2-klein-base-9B}"
 HF_REPO="${HF_REPO:-QinLei086/pec-breast-mri-vce}"
 ARTIFACT_DIR="${ARTIFACT_DIR:-models/pec-breast-mri-vce}"
-SOURCE_JSONL="${SOURCE_JSONL:-data/processed/mama100/source.jsonl}"
+SOURCE_JSONL="${SOURCE_JSONL:-data/processed/mama_source/mama100/source.jsonl}"
 DATASET_DIR="${DATASET_DIR:-data/processed/mama100/pec}"
 PREDICTOR_OUT="${PREDICTOR_OUT:-${DATASET_DIR}/predictor}"
 OUT_DIR="${OUT_DIR:-outputs/mama100_predictions}"
@@ -18,7 +18,24 @@ if [[ ! -f "${SOURCE_JSONL}" ]]; then
   exit 1
 fi
 
-if [[ "${DOWNLOAD_WEIGHTS}" == "1" && ! -f "${ARTIFACT_DIR}/pec/checkpoint_best.pt" ]]; then
+required_artifacts=(
+  "${ARTIFACT_DIR}/pec/checkpoint_best.pt"
+  "${ARTIFACT_DIR}/pec/config.yaml"
+  "${ARTIFACT_DIR}/pec/normalization.json"
+)
+if [[ "${PREPARE_ONLY}" != "1" ]]; then
+  required_artifacts+=(
+    "${ARTIFACT_DIR}/lora/easycontrol_lora.safetensors"
+    "${ARTIFACT_DIR}/prompt/prompt_da_peakpost_bf16.pt"
+  )
+fi
+
+missing_artifact=0
+for path in "${required_artifacts[@]}"; do
+  [[ -f "${path}" ]] || missing_artifact=1
+done
+
+if [[ "${DOWNLOAD_WEIGHTS}" == "1" && "${missing_artifact}" == "1" ]]; then
   "${PYTHON}" - "${HF_REPO}" "${ARTIFACT_DIR}" <<'PY'
 import sys
 from huggingface_hub import snapshot_download
@@ -26,10 +43,7 @@ snapshot_download(repo_id=sys.argv[1], local_dir=sys.argv[2])
 PY
 fi
 
-for path in \
-  "${ARTIFACT_DIR}/pec/checkpoint_best.pt" \
-  "${ARTIFACT_DIR}/pec/config.yaml" \
-  "${ARTIFACT_DIR}/pec/normalization.json"; do
+for path in "${required_artifacts[@]}"; do
   [[ -f "${path}" ]] || { echo "Missing released artifact: ${path}" >&2; exit 1; }
 done
 
@@ -53,12 +67,6 @@ if [[ "${PREPARE_ONLY}" == "1" ]]; then
   echo "Prepared ${DATASET_DIR}/val.jsonl; skipping FLUX.2 loading."
   exit 0
 fi
-
-for path in \
-  "${ARTIFACT_DIR}/lora/easycontrol_lora.safetensors" \
-  "${ARTIFACT_DIR}/prompt/prompt_da_peakpost_bf16.pt"; do
-  [[ -f "${path}" ]] || { echo "Missing released artifact: ${path}" >&2; exit 1; }
-done
 
 "${PYTHON}" scripts/infer_mama.py \
   --dataset-dir "${DATASET_DIR}" \

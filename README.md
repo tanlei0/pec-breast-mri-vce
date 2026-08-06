@@ -165,6 +165,13 @@ and exact 70:30 predictor mixture (see [`docs/DATA.md`](docs/DATA.md) for the
 complete data contract):
 
 ```bash
+python scripts/build_mama_slice_manifest.py \
+  --mama-root /path/to/MAMA-MIA \
+  --stats-file external/mama-synth/src/preprocessing/training_pre_stats.json \
+  --phase-report external/mama-synth/outputs/gan_baseline/preprocessed/report.csv \
+  --out-dir data/processed/mama_source \
+  --strict-paper-counts
+
 bash scripts/download_yunnan100.sh data/raw/yunnan100_zips
 
 python scripts/prepare_yunnan_raw.py \
@@ -177,7 +184,7 @@ python scripts/build_yunnan_predictor_dataset.py \
   --out-dir data/processed/predictor/yunnan
 
 python scripts/build_predictor_manifests.py \
-  --mama-jsonl external/mama-synth/outputs/easycontrol_mama/cdbslice/E02_cdbslice_peak_adj01/train.jsonl \
+  --mama-jsonl data/processed/mama_source/train.jsonl \
   --mama-root /path/to/MAMA-MIA \
   --stats-file external/mama-synth/src/preprocessing/training_pre_stats.json \
   --yunnan-jsonl data/processed/predictor/yunnan/yunnan_all_multislice.jsonl \
@@ -192,6 +199,14 @@ python scripts/evaluate_predictor.py --config configs/pec_predictor.yaml
 ### 4. Train the VCE generator
 
 ```bash
+python scripts/build_pec_top8_dataset.py \
+  --source-jsonl data/processed/mama_source/train.jsonl \
+  --mama-root /path/to/MAMA-MIA \
+  --stats-file external/mama-synth/src/preprocessing/training_pre_stats.json \
+  --out-dir data/processed/pec_top8 \
+  --top-k 8 \
+  --strict-paper-counts
+
 NUM_PROCESSES=6 PER_GPU_BATCH=6 bash recipes/train_generator.sh
 ```
 
@@ -208,7 +223,7 @@ python scripts/train_generator.py \
 
 ### 5. Run inference
 
-After reconstructing `data/processed/mama100/source.jsonl`, the recipe downloads
+After reconstructing `data/processed/mama_source/mama100/source.jsonl`, the recipe downloads
 the released artifacts, predicts endpoints, encodes PEC source PNGs, loads the
 fixed challenge prompt embedding, and runs FLUX.2:
 
