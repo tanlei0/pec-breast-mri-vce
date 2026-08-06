@@ -11,7 +11,9 @@
 - Training seed: 20260522
 - ROI loss: lambda 4 with mean-normalized weights
 - Sampling: at most eight axial tumour-positive slices per patient
-- Inference: 30 steps, guidance 3.0, seed 20260627
+- Inference: 30 steps, seed 20260627. The archived command requested guidance
+  3.0, but the FLUX.2 Klein K/V pipeline API does not expose classifier-free
+  guidance; the public runner emits a warning and does not apply that value.
 - Prompt conditioning: released fixed BF16 embedding
   `prompt/prompt_da_peakpost_bf16.pt` (512 tokens, text layers 9/18/27)
 - PEC: pre-contrast finite minimum and source-predicted target Q99.99, gamma 2.2
