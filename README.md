@@ -2,7 +2,7 @@
 
 # Predictive Enhancement Calibration for Latent Breast MRI VCE
 
-**Official implementation of our MICCAI 2026 MAMA-SYNTH oral paper and Top-3 challenge submission**
+**Official implementation of our MAMA-SYNTH Challenge oral paper at MICCAI 2026 and Top-3 submission**
 
 Source-predictive, shared intensity calibration for adapting latent
 natural-image generators to breast MRI virtual contrast enhancement.
@@ -10,7 +10,7 @@ natural-image generators to breast MRI virtual contrast enhancement.
 <p>
   <a href="https://arxiv.org/abs/2608.03612"><img alt="arXiv paper" src="https://img.shields.io/badge/arXiv-2608.03612-B31B1B?style=flat-square&logo=arxiv&logoColor=white"></a>
   <a href="https://huggingface.co/QinLei086/pec-breast-mri-vce"><img alt="Hugging Face model weights" src="https://img.shields.io/badge/Models-Hugging%20Face-FFD21E?style=flat-square&logo=huggingface&logoColor=black"></a>
-  <img alt="MICCAI 2026 oral" src="https://img.shields.io/badge/MICCAI%202026-Accepted%20%28Oral%29-6C5CE7?style=flat-square">
+  <img alt="MICCAI 2026 MAMA-SYNTH Challenge oral" src="https://img.shields.io/badge/MICCAI%202026-Challenge%20Oral-6C5CE7?style=flat-square">
   <a href="https://www.ub.edu/mama-synth/mama-synth.html#final-rankings"><img alt="MAMA-SYNTH Top-3 submission" src="https://img.shields.io/badge/MAMA--SYNTH-Top--3%20Submission-00B8D9?style=flat-square"></a>
 </p>
 
@@ -18,7 +18,6 @@ natural-image generators to breast MRI virtual contrast enhancement.
   <a href="./LICENSE"><img alt="Apache 2.0 license" src="https://img.shields.io/badge/License-Apache--2.0-2EA44F?style=flat-square&logo=apache&logoColor=white"></a>
   <img alt="Python 3.11" src="https://img.shields.io/badge/Python-3.11-3776AB?style=flat-square&logo=python&logoColor=white">
   <img alt="PyTorch 2.10" src="https://img.shields.io/badge/PyTorch-2.10-EE4C2C?style=flat-square&logo=pytorch&logoColor=white">
-  <a href="https://github.com/tanlei0/pec-breast-mri-vce/stargazers"><img alt="GitHub stars" src="https://img.shields.io/github/stars/tanlei0/pec-breast-mri-vce?style=flat-square&logo=github"></a>
 </p>
 
 <p><a href="https://arxiv.org/abs/2608.03612">Paper</a> · <a href="docs/DATA.md">Data</a> · <a href="docs/MODELS.md">Models</a> · <a href="docs/REPRODUCIBILITY.md">Reproducibility</a> · <a href="results/">Results</a> · <a href="#citation">Citation</a></p>
