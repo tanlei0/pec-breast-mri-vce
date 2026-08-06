@@ -11,15 +11,11 @@ import numpy as np
 from PIL import Image
 import SimpleITK as sitk
 import torch
-from diffusers import Flux2KleinKVPipeline
-from diffusers.pipelines.flux2.pipeline_flux2_klein import compute_empirical_mu
-from diffusers.pipelines.flux2.pipeline_flux2_klein_kv import retrieve_timesteps
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_ROOT / "src"))
 
 from flux2_easycontrol.dataset import resolve_records
-from flux2_easycontrol.easycontrol_processors import load_easycontrol_processors
 from flux2_easycontrol.mha_io import (
     load_window,
     shrink_dynamic_high,
@@ -205,6 +201,9 @@ def generate_force_extract_every_step(
     generator: torch.Generator,
 ) -> Image.Image:
     """Mirror the KV pipeline, but recompute condition K/V instead of reusing cache."""
+    from diffusers.pipelines.flux2.pipeline_flux2_klein import compute_empirical_mu
+    from diffusers.pipelines.flux2.pipeline_flux2_klein_kv import retrieve_timesteps
+
     pipe.check_inputs(
         prompt=prompt,
         height=height,
@@ -364,6 +363,11 @@ def main() -> int:
             f"prompt_embedding={args.prompt_embedding is not None}; lora={args.lora_dir is not None}"
         )
         return 0
+
+    # Validation above intentionally does not require the FLUX.2 Diffusers fork.
+    from diffusers import Flux2KleinKVPipeline
+    from flux2_easycontrol.easycontrol_processors import load_easycontrol_processors
+
     dtype = dtype_from_arg(args.dtype)
 
     if args.device.startswith("cuda") and not torch.cuda.is_available():

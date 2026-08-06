@@ -7,7 +7,13 @@ official MAMA-MIA release and the official MAMA-SYNTH preprocessing code.
 
 1. Request/download MAMA-MIA from its official Synapse page.
 2. To reproduce endpoint-predictor fitting and validation, download the public
-   [Yunnan breast DCE-MRI cohort](https://doi.org/10.5281/zenodo.8068383).
+   [Yunnan breast DCE-MRI cohort](https://doi.org/10.5281/zenodo.8068383), which
+   is released under CC BY 4.0. The resumable helper downloads and verifies the
+   100 numbered archives:
+
+   ```bash
+   bash scripts/download_yunnan100.sh data/raw/yunnan100_zips
+   ```
 3. Clone the official challenge repository:
 
    ```bash
@@ -20,6 +26,55 @@ official MAMA-MIA release and the official MAMA-SYNTH preprocessing code.
 
 The paper applies the archived dataset-level z-score statistics before PEC.
 Do not recompute patient-wise z-scores.
+
+The Yunnan download is supplied as one archive per patient:
+
+```text
+data/raw/yunnan100_zips/
+├── 1.zip                 # P0.nii.gz ... P5.nii.gz, GT, Breast_mask
+├── 2.zip
+├── ...
+└── 100.zip
+```
+
+Convert those archives to the exact input layout used by the predictor builder:
+
+```bash
+python scripts/prepare_yunnan_raw.py \
+  --source-dir data/raw/yunnan100_zips \
+  --output-dir data/raw/Yunnan100_MAMA_like
+```
+
+The converter leaves the downloaded archives unchanged, checks the image
+geometry, reconstructs the peak phase, and verifies all cases against
+[`metadata/yunnan_phase_mapping.csv`](../metadata/yunnan_phase_mapping.csv).
+Peak is the phase in `P1`–`P5` with the highest mean intensity inside the
+provided tumour annotation (`GT`); the earlier phase wins a tie. Case 64 also
+contains `P8.nii.gz`, which is outside the six-phase `P0`–`P5` task and is
+intentionally ignored. The generated compatibility layout is:
+
+```text
+data/raw/Yunnan100_MAMA_like/
+├── report.csv
+├── summary.json
+├── images/
+│   └── YUNNAN_001/
+│       ├── YUNNAN_001_0000.nii.gz       # P0, pre-contrast
+│       ├── ...
+│       └── YUNNAN_001_0005.nii.gz       # P5
+├── segmentations/expert/
+│   └── YUNNAN_001.nii.gz                # provided GT annotation
+├── breast_masks/
+│   └── YUNNAN_001.nii.gz
+└── patient_info_files/
+    └── YUNNAN_001.json
+```
+
+The `expert` directory name is retained solely for compatibility with the
+MAMA-style loader; the source record describes `GT.nii.gz` as a provided breast
+tumour annotation. No Yunnan images or masks are redistributed by this
+repository. Keep roughly 100 GB free if retaining both the archives and the
+converted tree.
 
 ## 2. Construct the top-eight training set
 
@@ -78,13 +133,13 @@ records the fixed 80/20 patient-level split (seed `20260610`) without images or
 local paths. The MAMA predictor pool excludes the fixed MAMA100 development
 cohort.
 
-Create the Yunnan full-slice MHA manifest directly from the public MAMA-like
-layout. This reproduces the 8 tumour + 2 adjacent slice policy, 512×512 resize,
-and archived MAMA dataset-level z-score:
+Create the Yunnan full-slice MHA manifest from the converted public layout.
+This reproduces the 8 tumour + 2 adjacent slice policy, 512×512 resize, and
+archived MAMA dataset-level z-score:
 
 ```bash
 python scripts/build_yunnan_predictor_dataset.py \
-  --yunnan-root /path/to/Yunnan100_MAMA_like \
+  --yunnan-root data/raw/Yunnan100_MAMA_like \
   --stats-file external/mama-synth/src/preprocessing/training_pre_stats.json \
   --split-json splits/yunnan_predictor_split.json \
   --out-dir data/processed/predictor/yunnan \
@@ -133,9 +188,12 @@ To test stages 1–2 without loading FLUX.2 9B:
 PREPARE_ONLY=1 bash recipes/infer_mama100.sh
 ```
 
+This preparation-only mode requires the three PEC predictor artifacts, but not
+the generator LoRA or fixed prompt embedding.
+
 ## 6. JSONL contract
 
 Generator training expects `source`, `target`, `caption`, `mask`, and
 `case_id`. Source-only inference requires `input_mha` and uses `target_mha`
-only when optional development metrics are requested. Restoration additionally uses
-`crop_box`, `original_shape`, and spatial metadata to restore MHA outputs.
+only when optional development metrics are requested. Restoration additionally
+uses `crop_box`, `original_shape`, and spatial metadata to restore MHA outputs.

@@ -29,9 +29,7 @@ fi
 for path in \
   "${ARTIFACT_DIR}/pec/checkpoint_best.pt" \
   "${ARTIFACT_DIR}/pec/config.yaml" \
-  "${ARTIFACT_DIR}/pec/normalization.json" \
-  "${ARTIFACT_DIR}/lora/easycontrol_lora.safetensors" \
-  "${ARTIFACT_DIR}/prompt/prompt_da_peakpost_bf16.pt"; do
+  "${ARTIFACT_DIR}/pec/normalization.json"; do
   [[ -f "${path}" ]] || { echo "Missing released artifact: ${path}" >&2; exit 1; }
 done
 
@@ -55,6 +53,12 @@ if [[ "${PREPARE_ONLY}" == "1" ]]; then
   echo "Prepared ${DATASET_DIR}/val.jsonl; skipping FLUX.2 loading."
   exit 0
 fi
+
+for path in \
+  "${ARTIFACT_DIR}/lora/easycontrol_lora.safetensors" \
+  "${ARTIFACT_DIR}/prompt/prompt_da_peakpost_bf16.pt"; do
+  [[ -f "${path}" ]] || { echo "Missing released artifact: ${path}" >&2; exit 1; }
+done
 
 "${PYTHON}" scripts/infer_mama.py \
   --dataset-dir "${DATASET_DIR}" \

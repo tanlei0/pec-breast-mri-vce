@@ -13,13 +13,6 @@ import numpy as np
 import torch
 import torch.nn.functional as F
 import yaml
-from accelerate import Accelerator
-from accelerate.logging import get_logger
-from accelerate.utils import ProjectConfiguration, set_seed
-from diffusers import Flux2KleinKVPipeline
-from diffusers.optimization import get_scheduler
-from diffusers.pipelines.flux2.pipeline_flux2_klein import compute_empirical_mu
-from diffusers.training_utils import compute_density_for_timestep_sampling, compute_loss_weighting_for_sd3
 from torch.utils.data import DataLoader
 from tqdm.auto import tqdm
 
@@ -27,15 +20,6 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_ROOT / "src"))
 
 from flux2_easycontrol.dataset import MamaEasyControlJsonlDataset, collate_mama_easycontrol
-from flux2_easycontrol.easycontrol_processors import (
-    install_easycontrol_processors,
-    load_easycontrol_processors,
-    save_easycontrol_processors,
-)
-from flux2_easycontrol.training_gradient_audit import TrainingGradientAudit
-
-
-logger = get_logger(__name__)
 
 
 def config_defaults(path: Path) -> dict[str, object]:
@@ -378,6 +362,23 @@ def main() -> int:
     print(f"[preflight] validated {validation['records']} records; decoded={validation['decoded']}")
     if args.validate_only:
         return 0
+
+    # Keep the data-only preflight usable without the development FLUX.2 stack.
+    from accelerate import Accelerator
+    from accelerate.logging import get_logger
+    from accelerate.utils import ProjectConfiguration, set_seed
+    from diffusers import Flux2KleinKVPipeline
+    from diffusers.optimization import get_scheduler
+    from diffusers.pipelines.flux2.pipeline_flux2_klein import compute_empirical_mu
+    from diffusers.training_utils import compute_density_for_timestep_sampling, compute_loss_weighting_for_sd3
+    from flux2_easycontrol.easycontrol_processors import (
+        install_easycontrol_processors,
+        load_easycontrol_processors,
+        save_easycontrol_processors,
+    )
+    from flux2_easycontrol.training_gradient_audit import TrainingGradientAudit
+
+    logger = get_logger(__name__)
     logging_dir = args.output_dir / "logs"
     project_config = ProjectConfiguration(project_dir=str(args.output_dir), logging_dir=str(logging_dir))
     accelerator = Accelerator(

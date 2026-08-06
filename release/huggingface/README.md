@@ -129,7 +129,8 @@ prediction and strips target/mask fields from its inference manifest.
 - PEC predictor: 1,406 MAMA training patients plus 80 public Yunnan cases;
   20 patient-disjoint Yunnan cases are held out for checkpoint selection. The
   [80/20 patient manifest](https://github.com/tanlei0/pec-breast-mri-vce/blob/main/splits/yunnan_predictor_split.json)
-  is public.
+  and exact [phase-verification table](https://github.com/tanlei0/pec-breast-mri-vce/blob/main/metadata/yunnan_phase_mapping.csv)
+  are public; the repository documents conversion from the raw Zenodo ZIPs.
 - Development cohort: MAMA100.
 - Generator: 20 epochs, rank 128, ROI-weighted flow loss.
 - Inference: 30 steps, source-only PEC endpoint, shared intensity coordinate.

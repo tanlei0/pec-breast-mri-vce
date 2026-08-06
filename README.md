@@ -160,12 +160,19 @@ No patient images or FLUX.2 base-model weights are redistributed here.
 
 ### 3. Train the endpoint predictor
 
-Build the public Yunnan slice manifest and the exact 70:30 predictor mixture
-first (see [`docs/DATA.md`](docs/DATA.md) for the required source paths):
+Download and convert the public Yunnan archives, then build the slice manifest
+and exact 70:30 predictor mixture (see [`docs/DATA.md`](docs/DATA.md) for the
+complete data contract):
 
 ```bash
+bash scripts/download_yunnan100.sh data/raw/yunnan100_zips
+
+python scripts/prepare_yunnan_raw.py \
+  --source-dir data/raw/yunnan100_zips \
+  --output-dir data/raw/Yunnan100_MAMA_like
+
 python scripts/build_yunnan_predictor_dataset.py \
-  --yunnan-root /path/to/Yunnan100_MAMA_like \
+  --yunnan-root data/raw/Yunnan100_MAMA_like \
   --stats-file external/mama-synth/src/preprocessing/training_pre_stats.json \
   --out-dir data/processed/predictor/yunnan
 
@@ -238,11 +245,13 @@ BF16/FP8 preparation scripts remain in this repository.
 | [`docs/DATA.md`](docs/DATA.md) | Dataset access, preprocessing, and split reconstruction |
 | [`docs/MODELS.md`](docs/MODELS.md) | Weight-release boundary and runtime precision |
 | [`docs/REPRODUCIBILITY.md`](docs/REPRODUCIBILITY.md) | Recorded environment and evaluation contract |
+| [`metadata/`](metadata/) | Non-image Yunnan phase-verification contract |
 | [`recipes/`](recipes/) | End-to-end training and inference entry points |
 | [`results/`](results/) | Machine-readable MAMA100 metrics, intervals, and sanitized training traces |
 | [`scripts/`](scripts/) | Data preparation, training, inference, evaluation, and conversion |
 | [`splits/`](splits/) | Public case-ID manifests without patient images |
 | [`src/`](src/) | PEC predictor and FLUX.2 reference-conditioning implementation |
+| [`tests/`](tests/) | Lightweight NIfTI/MHA conversion and preflight checks |
 | [`requirements-repro.txt`](requirements-repro.txt) | Recorded critical package versions |
 
 ## 🩺 Intended use
@@ -268,6 +277,9 @@ implementations that informed this work:
 - [**MAMA-SYNTH**](https://github.com/mama-research/mama-synth) for the
   challenge, preprocessing code, evaluation protocol, and reproducibility
   infrastructure.
+- [**Yunnan breast DCE-MRI**](https://doi.org/10.5281/zenodo.8068383) for the
+  public images and provided tumour and whole-breast annotations used to fit
+  and validate the PEC endpoint predictor (CC BY 4.0).
 - [**conditional-diffusion-breast-MRI**](https://github.com/sebastibar/conditional-diffusion-breast-MRI)
   for an earlier conditional-diffusion implementation and sampling strategy
   that helped inform our experimental design.
