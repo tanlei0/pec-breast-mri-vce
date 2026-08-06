@@ -25,8 +25,19 @@ The shell download helper requires Bash, `unzip`, and either `aria2c`
    git -C external/mama-synth checkout 25f8e6e06f84be3c7a0d61bbbc853165dc14b5a8
    ```
 
-4. Follow its preprocessing instructions to generate standardized pre-contrast,
-   peak post-contrast, tumour-mask, and metadata files.
+4. The official preprocessing is optional for this repository. The public MAMA
+   builder below can select the peak phase and largest-lesion slice directly
+   from the raw volumes. If you also want the official MHA/PNG outputs and
+   `report.csv`, run:
+
+   ```bash
+   python external/mama-synth/src/preprocessing/preprocess.py \
+     --image_dir /path/to/MAMA-MIA/images \
+     --seg_dir /path/to/MAMA-MIA/segmentations/expert \
+     --output_dir data/processed/mama_official \
+     --csv_name report.csv \
+     --global_stats external/mama-synth/src/preprocessing/training_pre_stats.json
+   ```
 
 The paper applies the archived dataset-level z-score statistics before PEC.
 Do not recompute patient-wise z-scores.
@@ -89,18 +100,18 @@ public MAMA-MIA volumes:
 python scripts/build_mama_slice_manifest.py \
   --mama-root /path/to/MAMA-MIA \
   --stats-file external/mama-synth/src/preprocessing/training_pre_stats.json \
-  --phase-report external/mama-synth/outputs/gan_baseline/preprocessed/report.csv \
   --out-dir data/processed/mama_source \
   --strict-paper-counts
 ```
 
-The optional `--phase-report` is the `report.csv` produced by the pinned
-official preprocessing in step 1. It avoids rereading every DCE phase while the
-builder independently verifies case identity, peak-phase availability,
-largest-lesion slice, shape, affine, and voxel spacing. Omit this option to
-recompute the official peak phase directly from the raw volumes: the first
-phase with the greatest mean intensity inside the full three-dimensional
-tumour annotation is selected.
+By default, the builder recomputes the official peak phase directly from the
+raw volumes: the first phase with the greatest mean intensity inside the full
+three-dimensional tumour annotation is selected. If step 1 produced an
+official report, add
+`--phase-report data/processed/mama_official/report.csv`. This optional shortcut
+avoids rereading every DCE phase while the builder still verifies case identity,
+peak-phase availability, largest-lesion slice, shape, affine, and voxel
+spacing.
 
 This command writes:
 

@@ -167,13 +167,6 @@ class MamaManifestBuilderTest(unittest.TestCase):
             )
             stats_path = root / "stats.json"
             stats_path.write_text('{"mean": 0.0, "std": 1.0}\n', encoding="utf-8")
-            report_path = root / "report.csv"
-            report_path.write_text(
-                "patient_id,pre_contrast_phase,peak_enhancement_phase,selected_slice\n"
-                "CASE_TRAIN,0,3,1\n"
-                "CASE_VAL,0,3,1\n",
-                encoding="utf-8",
-            )
             out_dir = root / "processed"
             subprocess.run(
                 [
@@ -185,8 +178,6 @@ class MamaManifestBuilderTest(unittest.TestCase):
                     str(stats_path),
                     "--mama100-split",
                     str(split_path),
-                    "--phase-report",
-                    str(report_path),
                     "--out-dir",
                     str(out_dir),
                     "--patient-limit",

@@ -168,7 +168,6 @@ complete data contract):
 python scripts/build_mama_slice_manifest.py \
   --mama-root /path/to/MAMA-MIA \
   --stats-file external/mama-synth/src/preprocessing/training_pre_stats.json \
-  --phase-report external/mama-synth/outputs/gan_baseline/preprocessed/report.csv \
   --out-dir data/processed/mama_source \
   --strict-paper-counts
 
