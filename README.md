@@ -10,6 +10,7 @@ natural-image generators to breast MRI virtual contrast enhancement.
 <p>
   <a href="https://arxiv.org/abs/2608.03612"><img alt="arXiv paper" src="https://img.shields.io/badge/arXiv-2608.03612-B31B1B?style=flat-square&logo=arxiv&logoColor=white"></a>
   <a href="https://huggingface.co/QinLei086/pec-breast-mri-vce"><img alt="Hugging Face model weights" src="https://img.shields.io/badge/Models-Hugging%20Face-FFD21E?style=flat-square&logo=huggingface&logoColor=black"></a>
+  <a href="https://huggingface.co/spaces/QinLei086/pec-breast-mri-vce"><img alt="Interactive Hugging Face Space" src="https://img.shields.io/badge/Demo-Hugging%20Face%20Space-FFD21E?style=flat-square&logo=huggingface&logoColor=black"></a>
   <img alt="MICCAI 2026 MAMA-SYNTH Challenge oral" src="https://img.shields.io/badge/MICCAI%202026-Challenge%20Oral-6C5CE7?style=flat-square">
   <a href="https://www.ub.edu/mama-synth/mama-synth.html#final-rankings"><img alt="MAMA-SYNTH Top-3 submission" src="https://img.shields.io/badge/MAMA--SYNTH-Top--3%20Submission-00B8D9?style=flat-square"></a>
 </p>
@@ -20,7 +21,7 @@ natural-image generators to breast MRI virtual contrast enhancement.
   <img alt="PyTorch 2.10" src="https://img.shields.io/badge/PyTorch-2.10-EE4C2C?style=flat-square&logo=pytorch&logoColor=white">
 </p>
 
-<p><a href="https://arxiv.org/abs/2608.03612">Paper</a> · <a href="docs/DATA.md">Data</a> · <a href="docs/MODELS.md">Models</a> · <a href="docs/REPRODUCIBILITY.md">Reproducibility</a> · <a href="results/">Results</a> · <a href="#citation">Citation</a></p>
+<p><a href="https://arxiv.org/abs/2608.03612">Paper</a> · <a href="https://huggingface.co/spaces/QinLei086/pec-breast-mri-vce">Demo</a> · <a href="docs/DATA.md">Data</a> · <a href="docs/MODELS.md">Models</a> · <a href="docs/REPRODUCIBILITY.md">Reproducibility</a> · <a href="results/">Results</a> · <a href="#citation">Citation</a></p>
 
 </div>
 
@@ -61,6 +62,8 @@ acquisition. Image courtesy of the challenge organizers.
 
 ## 🗞️ News
 
+- **2026-08-08:** The interactive [Hugging Face Space](https://huggingface.co/spaces/QinLei086/pec-breast-mri-vce)
+  is available with paper-compatible float MRI inputs and public Yunnan examples.
 - **2026-08-04:** The verified original challenge weights are available on
   [Hugging Face](https://huggingface.co/QinLei086/pec-breast-mri-vce).
 - **2026-08-01:** Accepted for an **oral presentation** at the MICCAI 2026
@@ -241,6 +244,7 @@ recreate the challenge's FP8 base-transformer runtime locally, see
 |:--|:--|:--|
 | arXiv preprint | **Available** | [arXiv:2608.03612](https://arxiv.org/abs/2608.03612) |
 | Original challenge LoRA + PEC predictor | **Available** | [Hugging Face](https://huggingface.co/QinLei086/pec-breast-mri-vce) |
+| Interactive research demo | **Available** | [Hugging Face Space](https://huggingface.co/spaces/QinLei086/pec-breast-mri-vce) |
 | FLUX.2 base model | External dependency | [Black Forest Labs](https://huggingface.co/black-forest-labs/FLUX.2-klein-base-9B) |
 | MAMA-MIA images | External dataset | [Dataset repository](https://github.com/LidiaGarrucho/MAMA-MIA) |
 | Yunnan predictor data | External dataset | [Zenodo:8068383](https://doi.org/10.5281/zenodo.8068383) |

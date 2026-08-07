@@ -22,10 +22,13 @@ presentation at the MICCAI 2026 MAMA-SYNTH Challenge and recognized as a
 Top-3 challenge submission.
 
 [Paper](https://arxiv.org/abs/2608.03612) ·
-[Code and reproduction guide](https://github.com/tanlei0/pec-breast-mri-vce)
+[Code and reproduction guide](https://github.com/tanlei0/pec-breast-mri-vce) ·
+[Interactive demo](https://huggingface.co/spaces/QinLei086/pec-breast-mri-vce)
 
 ## News
 
+- **2026-08-08:** The interactive [Hugging Face Space](https://huggingface.co/spaces/QinLei086/pec-breast-mri-vce)
+  was released with paper-compatible float MRI inputs and public Yunnan examples.
 - **2026-08-04:** The verified original challenge weights were released here.
 - **2026-08-01:** Accepted for an **oral presentation**. Team **tanlei086**
   achieved a [Top-3 challenge submission](https://www.ub.edu/mama-synth/mama-synth.html#final-rankings).
